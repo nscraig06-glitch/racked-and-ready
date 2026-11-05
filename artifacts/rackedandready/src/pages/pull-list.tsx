@@ -1,0 +1,187 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useGetBoard, getGetBoardQueryKey, type BagStatus } from '@workspace/api-client-react';
+import { Search, Bell, BellOff, ClipboardList, X } from 'lucide-react';
+import { Link } from 'wouter';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Switch } from '@/components/ui/switch';
+import { cn } from '@/lib/utils';
+import { STATUS_META, STATUS_ORDER, chime, fmtStamp, minutesOf, nowMinutes, sortTasks, todayISO } from '@/lib/ops';
+import { DateNav, EmptyState, ErrorPanel, ListSkeleton, PageHeader, Stat } from '@/components/kit';
+import { TaskCard } from '@/components/task-card';
+import { useTaskOps } from '@/components/task-ops';
+import { RequestBagDialog } from '@/components/request-bag';
+
+export function useDateParam() {
+  const [date, setDate] = useState(() => sessionStorage.getItem('rr-date') || todayISO());
+  useEffect(() => sessionStorage.setItem('rr-date', date), [date]);
+  return [date, setDate] as const;
+}
+
+export default function PullListPage() {
+  const [date, setDate] = useDateParam();
+  const board = useGetBoard({ date }, { query: { queryKey: getGetBoardQueryKey({ date }), refetchInterval: 5000 } });
+  const ops = useTaskOps();
+  const [q, setQ] = useState('');
+  const [status, setStatus] = useState<BagStatus | 'all'>('all');
+  const [next2h, setNext2h] = useState(false);
+  const [showRacked, setShowRacked] = useState(false);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [sound, setSound] = useState(() => localStorage.getItem('rr-chime') === '1');
+  const [alertIds, setAlertIds] = useState<string[]>([]);
+  const seen = useRef<Set<string> | null>(null);
+
+  useEffect(() => localStorage.setItem('rr-chime', sound ? '1' : '0'), [sound]);
+  useEffect(() => {
+    seen.current = null;
+    setAlertIds([]);
+  }, [date]);
+
+  const tasks = board.data?.tasks;
+  useEffect(() => {
+    if (!tasks) return;
+    const reqs = tasks.filter((t) => t.source === 'request' && t.status === 'to_pull').map((t) => t.id);
+    if (seen.current === null) {
+      seen.current = new Set(reqs);
+      return;
+    }
+    const fresh = reqs.filter((id) => !seen.current!.has(id));
+    if (fresh.length) {
+      fresh.forEach((id) => seen.current!.add(id));
+      setAlertIds((a) => [...a, ...fresh]);
+      if (sound) chime();
+    }
+  }, [tasks, sound]);
+
+  const visible = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    const now = nowMinutes();
+    return sortTasks(tasks ?? []).filter((t) => {
+      if (status !== 'all' && t.status !== status) return false;
+      if (status === 'all' && !showRacked && t.status === 'racked') return false;
+      if (s && !`${t.name} ${t.slot} ${t.memberNumber}`.toLowerCase().includes(s)) return false;
+      if (next2h) {
+        const m = minutesOf(t.teeTime);
+        if (!(m >= now - 15 && m <= now + 120) && !(t.source === 'request' && t.status === 'to_pull')) return false;
+      }
+      return true;
+    });
+  }, [tasks, q, status, next2h, showRacked]);
+
+  const selected = (tasks ?? []).filter((t) => sel.has(t.id));
+  const toggle = (id: string, v: boolean) =>
+    setSel((p) => {
+      const n = new Set(p);
+      if (v) n.add(id);
+      else n.delete(id);
+      return n;
+    });
+
+  const b = board.data;
+  const pendingRequests = (tasks ?? []).filter((t) => alertIds.includes(t.id) && t.status === 'to_pull');
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      <PageHeader kicker="Backshop" title="Pull list">
+        <DateNav date={date} onChange={(d) => { setDate(d); setSel(new Set()); }} />
+        <RequestBagDialog date={date} />
+      </PageHeader>
+
+      {pendingRequests.length > 0 && (
+        <div className="rise mb-4 flex items-center justify-between gap-3 rounded-2xl bg-accent p-4 text-accent-foreground" role="alert" data-testid="alert-request">
+          <div className="flex items-center gap-3">
+            <Bell className="flash h-6 w-6" />
+            <div>
+              <div className="font-display text-xl font-bold">New bag request</div>
+              <div>{pendingRequests.map((t) => `${t.name} (${t.slot})`).join(', ')}</div>
+            </div>
+          </div>
+          <Button variant="ghost" size="icon" className="text-accent-foreground" onClick={() => setAlertIds([])} aria-label="Dismiss">
+            <X className="!size-5" />
+          </Button>
+        </div>
+      )}
+
+      {b && (
+        <div className="rise mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          <Stat label="To pull" value={b.toPull} tone="text-accent" onClick={() => setStatus(status === 'to_pull' ? 'all' : 'to_pull')} active={status === 'to_pull'} />
+          <Stat label="Ready" value={b.ready} onClick={() => setStatus(status === 'staged' ? 'all' : 'staged')} active={status === 'staged'} />
+          <Stat label="Returned" value={b.returned} onClick={() => setStatus(status === 'returned' ? 'all' : 'returned')} active={status === 'returned'} />
+          <Stat label="Cleaned" value={b.cleaned} tone="text-[hsl(172_50%_28%)]" onClick={() => setStatus(status === 'cleaned' ? 'all' : 'cleaned')} active={status === 'cleaned'} />
+          <Stat label="Racked" value={`${b.racked}/${b.total}`} onClick={() => setStatus(status === 'racked' ? 'all' : 'racked')} active={status === 'racked'} />
+          <Link href="/reports" className="min-h-12 rounded-2xl border bg-card px-4 py-3" data-testid="link-open-reports">
+            <div className="text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">Open reports</div>
+            <div className="font-display text-3xl font-extrabold">{b.openReports}</div>
+          </Link>
+        </div>
+      )}
+
+      <div className="sticky top-14 z-20 -mx-4 mb-4 space-y-3 bg-background/95 px-4 py-3 backdrop-blur lg:top-0 md:-mx-8 md:px-8">
+        <div className="flex flex-col gap-2 md:flex-row">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+            <Input className="h-12 pl-10 text-base" placeholder="Search name or slot" value={q} onChange={(e) => setQ(e.target.value)} data-testid="input-search" />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => setNext2h(!next2h)} className={cn('min-h-12 rounded-xl border px-4 font-semibold', next2h && 'border-primary bg-primary text-primary-foreground')} data-testid="toggle-next2h">
+              Next 2 hours
+            </button>
+            <label className="flex min-h-12 items-center gap-2 rounded-xl border px-3 font-semibold">
+              <Switch checked={showRacked} onCheckedChange={setShowRacked} data-testid="switch-show-racked" /> Racked
+            </label>
+            <Button variant="outline" size="icon" onClick={() => { setSound(!sound); if (!sound) chime(); }} aria-label="Toggle chime" data-testid="button-chime">
+              {sound ? <Bell className="!size-5" /> : <BellOff className="!size-5" />}
+            </Button>
+          </div>
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {(['all', ...STATUS_ORDER] as const).map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setStatus(s)}
+              className={cn('min-h-11 shrink-0 rounded-full border px-4 text-sm font-bold', status === s ? 'border-primary bg-primary text-primary-foreground' : 'bg-card')}
+              data-testid={`filter-${s}`}
+            >
+              {s === 'all' ? 'All open' : STATUS_META[s].label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {board.isLoading ? (
+        <ListSkeleton />
+      ) : board.isError ? (
+        <ErrorPanel error={board.error} onRetry={() => board.refetch()} />
+      ) : visible.length === 0 ? (
+        <EmptyState
+          icon={<ClipboardList className="h-8 w-8" />}
+          title={b?.total ? 'Nothing matches' : 'No bags on the sheet'}
+          body={b?.total ? 'Clear the filters or show racked bags to see the full day.' : 'Import a tee sheet or add a manual tee time to build the pull list.'}
+          action={!b?.total ? <Link href="/tee-sheet" className="inline-flex min-h-12 items-center rounded-xl bg-primary px-5 font-bold text-primary-foreground">Open tee sheet</Link> : undefined}
+        />
+      ) : (
+        <div className="space-y-3" data-testid="list-tasks">
+          {visible.map((t, i) => (
+            <TaskCard key={t.id} task={t} index={i} selected={sel.has(t.id)} onSelect={(v) => toggle(t.id, v)} />
+          ))}
+        </div>
+      )}
+
+      {b?.lastImportAt && (
+        <p className="mt-6 text-sm text-muted-foreground">Tee sheet version {b.importVersion}, imported {fmtStamp(b.lastImportAt)}. Refreshes every 5 seconds.</p>
+      )}
+
+      {sel.size > 0 && (
+        <div className="rise fixed inset-x-3 bottom-20 z-40 mx-auto flex max-w-2xl flex-wrap items-center gap-2 rounded-2xl bg-primary p-3 text-primary-foreground shadow-2xl lg:bottom-6" data-testid="bar-bulk">
+          <span className="px-2 font-display text-lg font-bold">{sel.size} selected</span>
+          <div className="ml-auto flex gap-2">
+            <Button variant="ghost" className="text-primary-foreground" onClick={() => setSel(new Set())}>Clear</Button>
+            <Button className="bg-[hsl(46_95%_58%)] border-[hsl(46_95%_50%)] text-primary" disabled={ops.pending} onClick={() => { ops.setStatus(selected, 'pulled'); setSel(new Set()); }} data-testid="button-bulk-pulled">Mark pulled</Button>
+            <Button className="bg-[hsl(172_45%_38%)] border-[hsl(172_45%_32%)]" disabled={ops.pending} onClick={() => { ops.setStatus(selected, 'cleaned'); setSel(new Set()); }} data-testid="button-bulk-cleaned">Mark cleaned</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

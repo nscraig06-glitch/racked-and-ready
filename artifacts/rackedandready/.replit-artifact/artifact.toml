@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Racked & Ready"
+description = "A shared backshop operations app for private golf clubs, with tee sheet imports, live bag pull lists, cleaning and slot-confirmed put-away, and accountable staff activity."
+version = "1.0.0"
+id = "artifacts/rackedandready"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24577
+
+[services.development]
+run = "pnpm --filter @workspace/rackedandready run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/rackedandready", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/rackedandready/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24577"
+BASE_PATH = "/"

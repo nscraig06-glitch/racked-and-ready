@@ -1,0 +1,381 @@
+import { useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  useGetImports, getGetImportsQueryKey, usePreviewImport, useCommitImport,
+  type ImportInputSource, type ImportPreview, type TeeRow, type ImportChange,
+} from '@workspace/api-client-react';
+import { Upload, ClipboardPaste, Plus, Trash2, ArrowRight, Check, History, AlertTriangle, FileSpreadsheet } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
+import { fmtStamp, fmtTime, invalidateAll, normalizeTime, parseDelimited } from '@/lib/ops';
+import { DateNav, EmptyState, ErrorPanel, InlineError, ListSkeleton, PageHeader, SlotTag } from '@/components/kit';
+import { useWorkspace } from '@/hooks/use-workspace';
+import { useDateParam } from '@/pages/pull-list';
+
+const FIELDS = [
+  { key: 'playerName', label: 'Player name', required: true },
+  { key: 'teeTime', label: 'Tee time', required: true },
+  { key: 'memberNumber', label: 'Member #', required: false },
+] as const;
+const NONE = '__none';
+
+type Table = { headers: string[]; rows: unknown[][] };
+
+function guess(headers: string[], saved: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  const lc = headers.map((h) => h.toLowerCase());
+  const pick = (k: string, words: string[]) => {
+    if (saved[k] && headers.includes(saved[k])) {
+      out[k] = saved[k];
+      return;
+    }
+    const i = lc.findIndex((h) => words.some((w) => h.includes(w)));
+    if (i >= 0) out[k] = headers[i];
+  };
+  pick('playerName', ['player', 'name', 'golfer', 'member name']);
+  pick('teeTime', ['time', 'tee']);
+  pick('memberNumber', ['member #', 'member no', 'number', 'id', '#']);
+  return out;
+}
+
+function Changes({ title, items, tone }: { title: string; items: ImportChange[]; tone: string }) {
+  if (!items.length) return null;
+  return (
+    <div className="rounded-2xl border bg-card p-3">
+      <div className={cn('mb-2 text-xs font-bold uppercase tracking-[0.16em]', tone)}>{title} ({items.length})</div>
+      <ul className="space-y-1 text-base">
+        {items.map((c, i) => (
+          <li key={i} className="flex justify-between gap-2">
+            <span className="font-semibold">{c.name}</span>
+            <span className="font-mono text-sm">
+              {c.oldTime && fmtTime(c.oldTime)}
+              {c.oldTime && c.newTime && ' > '}
+              {c.newTime && fmtTime(c.newTime)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export default function TeeSheetPage() {
+  const [date, setDate] = useDateParam();
+  const [mode, setMode] = useState<'import' | 'manual' | 'history'>('import');
+  return (
+    <div className="mx-auto max-w-6xl">
+      <PageHeader kicker="Tomorrow starts here" title="Tee sheet">
+        <DateNav date={date} onChange={setDate} />
+      </PageHeader>
+      <div className="mb-6 inline-flex rounded-2xl border bg-card p-1">
+        {([['import', 'Import'], ['manual', 'Manual entry'], ['history', 'Versions']] as const).map(([k, l]) => (
+          <button key={k} type="button" onClick={() => setMode(k)} className={cn('min-h-12 rounded-xl px-5 font-bold', mode === k && 'bg-primary text-primary-foreground')} data-testid={`tab-${k}`}>
+            {l}
+          </button>
+        ))}
+      </div>
+      {mode === 'import' && <ImportFlow date={date} onDone={() => setMode('history')} />}
+      {mode === 'manual' && <ManualFlow date={date} onDone={() => setMode('history')} />}
+      {mode === 'history' && <VersionHistory date={date} />}
+    </div>
+  );
+}
+
+function ImportFlow({ date, onDone }: { date: string; onDone: () => void }) {
+  const { data: ws } = useWorkspace();
+  const [table, setTable] = useState<Table | null>(null);
+  const [source, setSource] = useState<ImportInputSource>('csv');
+  const [paste, setPaste] = useState('');
+  const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [parseErr, setParseErr] = useState<string | null>(null);
+  const [fileName, setFileName] = useState('');
+
+  const load = (t: Table, src: ImportInputSource) => {
+    setTable(t);
+    setSource(src);
+    setMapping(guess(t.headers, ws?.columnMapping ?? {}));
+    setParseErr(null);
+  };
+
+  const onFile = async (f: File) => {
+    setFileName(f.name);
+    try {
+      if (/\.xlsx$/i.test(f.name)) {
+        const mod = await import('read-excel-file/browser');
+        const raw = (await mod.readSheet(f)) as unknown as unknown[][];
+        const data = raw.filter((r) => r.some((c) => c !== null && c !== ''));
+        if (data.length < 2) throw new Error('The sheet has no data rows.');
+        load({ headers: data[0].map((h) => String(h ?? '').trim()), rows: data.slice(1) }, 'xlsx');
+      } else {
+        const rows = parseDelimited(await f.text());
+        if (rows.length < 2) throw new Error('The file has no data rows.');
+        load({ headers: rows[0], rows: rows.slice(1) }, 'csv');
+      }
+    } catch (e) {
+      setParseErr(e instanceof Error ? e.message : 'Could not read that file');
+    }
+  };
+
+  const rows: TeeRow[] = useMemo(() => {
+    if (!table) return [];
+    const idx = (k: string) => (mapping[k] ? table.headers.indexOf(mapping[k]) : -1);
+    const [n, t, m] = [idx('playerName'), idx('teeTime'), idx('memberNumber')];
+    if (n < 0 || t < 0) return [];
+    return table.rows.map((r) => {
+      const row: TeeRow = { playerName: String(r[n] ?? '').trim(), teeTime: normalizeTime(r[t]) };
+      if (m >= 0 && r[m] != null && String(r[m]).trim()) row.memberNumber = String(r[m]).trim();
+      return row;
+    });
+  }, [table, mapping]);
+
+  if (!table)
+    return (
+      <div className="grid gap-4 md:grid-cols-2">
+        <label className="rise dimple-bg flex min-h-64 cursor-pointer flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-primary/40 p-6 text-center transition-colors hover:border-primary" data-testid="dropzone-file">
+          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary text-primary-foreground"><Upload className="h-8 w-8" /></div>
+          <div className="font-display text-2xl font-bold">Upload tee sheet</div>
+          <p className="text-muted-foreground">CSV or Excel (.xlsx) export from your tee sheet system</p>
+          {fileName && <p className="font-mono text-sm">{fileName}</p>}
+          <input type="file" accept=".csv,.xlsx,.txt" className="sr-only" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} data-testid="input-file" />
+        </label>
+        <div className="rise flex flex-col gap-3 rounded-3xl border bg-card p-5">
+          <div className="flex items-center gap-2 font-display text-2xl font-bold"><ClipboardPaste className="h-6 w-6" /> Paste from a spreadsheet</div>
+          <Textarea className="min-h-40 font-mono text-sm" placeholder={'Player\tTime\tMember #\nHarlan Webb\t7:30 AM\t1042'} value={paste} onChange={(e) => setPaste(e.target.value)} data-testid="input-paste" />
+          <Button
+            disabled={!paste.trim()}
+            onClick={() => {
+              const r = parseDelimited(paste);
+              if (r.length < 2) return setParseErr('Include a header row and at least one player.');
+              load({ headers: r[0], rows: r.slice(1) }, 'paste');
+            }}
+            data-testid="button-parse-paste"
+          >
+            Read pasted rows
+          </Button>
+        </div>
+        {parseErr && <div className="md:col-span-2"><InlineError error={new Error(parseErr)} /></div>}
+      </div>
+    );
+
+  return (
+    <div className="space-y-6">
+      <section className="rise rounded-3xl border bg-card p-5">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-display text-2xl font-bold">Match your columns</h2>
+          <Button variant="ghost" onClick={() => setTable(null)}>Start over</Button>
+        </div>
+        <div className="grid gap-3 md:grid-cols-3">
+          {FIELDS.map((f) => (
+            <div key={f.key} className="space-y-1.5">
+              <Label>{f.label}{f.required && ' *'}</Label>
+              <Select value={mapping[f.key] ?? NONE} onValueChange={(v) => setMapping((m) => { const n = { ...m }; if (v === NONE) delete n[f.key]; else n[f.key] = v; return n; })}>
+                <SelectTrigger className="h-12 text-base" data-testid={`select-map-${f.key}`}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>Not in file</SelectItem>
+                  {table.headers.map((h, i) => h && <SelectItem key={i} value={h}>{h}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-sm text-muted-foreground">{table.rows.length} rows read. Mapping is saved for next time when you commit.</p>
+      </section>
+      {rows.length > 0 ? (
+        <PreviewCommit date={date} source={source} baseRows={rows} columnMapping={mapping} onDone={onDone} />
+      ) : (
+        <InlineError error={new Error('Map Player name and Tee time to continue.')} />
+      )}
+    </div>
+  );
+}
+
+function ManualFlow({ date, onDone }: { date: string; onDone: () => void }) {
+  const [rows, setRows] = useState<TeeRow[]>([{ playerName: '', teeTime: '', memberNumber: '' }]);
+  const [ready, setReady] = useState<TeeRow[] | null>(null);
+  const valid = rows.filter((r) => r.playerName.trim() && r.teeTime);
+  const upd = (i: number, k: keyof TeeRow, v: string) => {
+    setReady(null);
+    setRows((rs) => rs.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+  };
+  return (
+    <div className="space-y-6">
+      <section className="rise rounded-3xl border bg-card p-5">
+        <h2 className="mb-1 font-display text-2xl font-bold">Manual tee times</h2>
+        <p className="mb-4 text-muted-foreground">Same matching and preview as an import. Walk-ins, phone bookings, late adds.</p>
+        <div className="space-y-2">
+          {rows.map((r, i) => (
+            <div key={i} className="grid grid-cols-[1fr_auto] gap-2 sm:grid-cols-[2fr_1fr_1fr_auto]">
+              <Input className="col-span-2 h-12 text-base sm:col-span-1" placeholder="Player name" value={r.playerName} onChange={(e) => upd(i, 'playerName', e.target.value)} data-testid={`input-manual-name-${i}`} />
+              <Input type="time" className="h-12 text-base" value={r.teeTime} onChange={(e) => upd(i, 'teeTime', e.target.value)} data-testid={`input-manual-time-${i}`} />
+              <Input className="h-12 text-base" placeholder="Member #" value={r.memberNumber ?? ''} onChange={(e) => upd(i, 'memberNumber', e.target.value)} />
+              <Button variant="ghost" size="icon" aria-label="Remove row" onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))} disabled={rows.length === 1}>
+                <Trash2 className="!size-5" />
+              </Button>
+            </div>
+          ))}
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setRows((rs) => [...rs, { playerName: '', teeTime: rs[rs.length - 1]?.teeTime ?? '', memberNumber: '' }])} data-testid="button-add-row">
+            <Plus /> Add player
+          </Button>
+          <Button disabled={!valid.length} onClick={() => setReady(valid.map((r) => ({ ...r, playerName: r.playerName.trim(), memberNumber: r.memberNumber?.trim() || undefined })))} data-testid="button-manual-preview">
+            Preview <ArrowRight />
+          </Button>
+        </div>
+      </section>
+      {ready && <PreviewCommit date={date} source="manual" baseRows={ready} onDone={onDone} />}
+    </div>
+  );
+}
+
+function PreviewCommit({ date, source, baseRows, columnMapping, onDone }: { date: string; source: ImportInputSource; baseRows: TeeRow[]; columnMapping?: Record<string, string>; onDone: () => void }) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const previewM = usePreviewImport();
+  const commitM = useCommitImport();
+  const [preview, setPreview] = useState<ImportPreview | null>(null);
+  const [edits, setEdits] = useState<TeeRow[]>(baseRows);
+  const [key, setKey] = useState(() => JSON.stringify(baseRows));
+
+  const incoming = JSON.stringify(baseRows);
+  if (incoming !== key) {
+    setKey(incoming);
+    setEdits(baseRows);
+    setPreview(null);
+  }
+
+  const finalRows = (): TeeRow[] => edits;
+  const runPreview = (rows = finalRows()) =>
+    previewM.mutate({ data: { date, source, rows, columnMapping } }, {
+      onSuccess: (p) => {
+        setPreview(p);
+        setEdits(p.rows.map((r, i) => ({ playerName: r.playerName, teeTime: r.teeTime, memberNumber: r.memberNumber || undefined, bagId: r.bagId || undefined, skip: r.skip || rows[i]?.skip })));
+      },
+    });
+
+  const upd = (i: number, patch: Partial<TeeRow>) => setEdits((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const unresolved = preview ? preview.rows.filter((r, i) => !edits[i]?.skip && (r.error || (r.confidence === 'ambiguous' && !edits[i]?.bagId))).length : 0;
+
+  return (
+    <section className="rise space-y-4">
+      {!preview ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-3xl border bg-card p-5">
+          <span className="flex-1 text-lg"><b>{baseRows.length}</b> players ready to match against the bag registry.</span>
+          <Button size="lg" disabled={previewM.isPending} onClick={() => runPreview(baseRows)} data-testid="button-preview">
+            {previewM.isPending ? 'Matching...' : 'Preview matches'}
+          </Button>
+          <div className="w-full"><InlineError error={previewM.error} /></div>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-3 gap-2">
+            <div className="rounded-2xl border bg-card p-4"><div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Matched</div><div className="font-display text-3xl font-extrabold text-[hsl(172_50%_28%)]">{preview.matched}</div></div>
+            <div className="rounded-2xl border bg-card p-4"><div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">No bag</div><div className="font-display text-3xl font-extrabold">{preview.noBag}</div></div>
+            <div className="rounded-2xl border bg-card p-4"><div className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Errors</div><div className="font-display text-3xl font-extrabold text-accent">{preview.errors}</div></div>
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
+            <Changes title="Added" items={preview.added} tone="text-[hsl(172_50%_28%)]" />
+            <Changes title="Moved" items={preview.moved} tone="text-[hsl(38_70%_30%)]" />
+            <Changes title="Removed" items={preview.removed} tone="text-accent" />
+          </div>
+          <div className="space-y-2">
+            {preview.rows.map((r, i) => {
+              const e = edits[i] ?? { playerName: r.playerName, teeTime: r.teeTime };
+              const bad = !!r.error;
+              const amb = r.confidence === 'ambiguous';
+              return (
+                <div key={i} className={cn('flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-3', e.skip && 'opacity-50', bad && !e.skip && 'border-2 border-accent/60', amb && !e.skip && 'border-2 border-[hsl(46_90%_45%)]')} data-testid={`row-preview-${i}`}>
+                  {bad ? (
+                    <>
+                      <Input className="h-12 min-w-40 flex-1 text-base" value={e.playerName} onChange={(ev) => upd(i, { playerName: ev.target.value })} />
+                      <Input className="h-12 w-32 text-base" type="time" value={normalizeTime(e.teeTime)} onChange={(ev) => upd(i, { teeTime: ev.target.value })} />
+                      <span className="flex w-full items-center gap-1 text-sm font-semibold text-accent"><AlertTriangle className="h-4 w-4" />{r.error}</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="w-16 font-mono text-lg font-bold">{fmtTime(r.teeTime)}</span>
+                      {r.slot ? <SlotTag slot={r.slot} /> : <span className="rounded-lg bg-muted px-3 py-2 text-sm font-semibold text-muted-foreground">No bag</span>}
+                      <span className="min-w-32 flex-1 font-display text-lg font-bold">{r.playerName}</span>
+                      <span className={cn('rounded-full px-2.5 py-1 text-xs font-bold uppercase tracking-wider', r.confidence === 'exact' ? 'bg-[hsl(172_45%_35%/0.15)] text-[hsl(172_55%_22%)]' : r.confidence === 'name' ? 'bg-primary/10 text-primary' : r.confidence === 'ambiguous' ? 'bg-[hsl(46_95%_58%)] text-primary' : 'bg-muted text-muted-foreground')}>
+                        {r.confidence === 'exact' ? 'Member # match' : r.confidence === 'name' ? 'Name match' : r.confidence === 'ambiguous' ? 'Pick bag' : 'No match'}
+                      </span>
+                    </>
+                  )}
+                  {amb && (
+                    <Select value={e.bagId ?? ''} onValueChange={(v) => upd(i, { bagId: v })}>
+                      <SelectTrigger className="h-12 w-full text-base md:w-72" data-testid={`select-candidate-${i}`}><SelectValue placeholder="Which bag?" /></SelectTrigger>
+                      <SelectContent>
+                        {r.candidates.map((c) => <SelectItem key={c.id} value={c.id}>{c.slot} &middot; {c.name} {c.memberNumber && `#${c.memberNumber}`}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  )}
+                  <Button variant={e.skip ? 'secondary' : 'ghost'} size="sm" onClick={() => upd(i, { skip: !e.skip })} data-testid={`button-skip-${i}`}>
+                    {e.skip ? 'Include' : 'Skip'}
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+          <InlineError error={previewM.error || commitM.error} />
+          <div className="sticky bottom-20 flex flex-wrap items-center gap-2 rounded-2xl bg-primary p-3 text-primary-foreground lg:bottom-4">
+            <span className="flex-1 px-2 font-semibold">{unresolved ? `${unresolved} row(s) need a fix, pick, or skip` : 'Ready to commit. Existing statuses are kept.'}</span>
+            <Button variant="ghost" className="text-primary-foreground" disabled={previewM.isPending} onClick={() => runPreview()} data-testid="button-repreview">Re-check</Button>
+            <Button
+              className="bg-[hsl(46_95%_58%)] border-[hsl(46_95%_50%)] text-primary"
+              disabled={!!unresolved || commitM.isPending}
+              onClick={() =>
+                commitM.mutate({ data: { date, source, rows: finalRows(), columnMapping } }, {
+                  onSuccess: (v) => {
+                    toast({ title: `Version ${v.version} committed`, description: `${v.rowCount} rows. +${v.added.length} / -${v.removed.length} / ${v.moved.length} moved` });
+                    onDone();
+                  },
+                  onSettled: () => invalidateAll(qc),
+                })
+              }
+              data-testid="button-commit"
+            >
+              <Check /> {commitM.isPending ? 'Committing...' : 'Commit tee sheet'}
+            </Button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+function VersionHistory({ date }: { date: string }) {
+  const imports = useGetImports({ date }, { query: { queryKey: getGetImportsQueryKey({ date }) } });
+  if (imports.isLoading) return <ListSkeleton rows={3} />;
+  if (imports.isError) return <ErrorPanel error={imports.error} onRetry={() => imports.refetch()} />;
+  const list = [...(imports.data ?? [])].sort((a, b) => b.version - a.version);
+  if (!list.length) return <EmptyState icon={<FileSpreadsheet className="h-8 w-8" />} title="No versions yet" body="Every import or manual commit for this date lands here with what changed." />;
+  return (
+    <ol className="relative space-y-4 border-l-2 border-dashed border-primary/30 pl-6">
+      {list.map((v) => (
+        <li key={v.id} className="rise relative rounded-3xl border bg-card p-5" data-testid={`card-version-${v.version}`}>
+          <span className="absolute -left-[38px] top-5 flex h-7 w-7 items-center justify-center rounded-full bg-primary font-mono text-xs font-bold text-primary-foreground">{v.version}</span>
+          <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="font-display text-xl font-bold">Version {v.version}</span>
+            <span className="rounded-full bg-secondary px-2.5 py-0.5 text-sm font-semibold uppercase">{v.source}</span>
+            <span className="text-muted-foreground"><History className="mr-1 inline h-4 w-4" />{fmtStamp(v.importedAt)} by {v.importedBy}</span>
+            <span className="text-muted-foreground">{v.rowCount} rows</span>
+          </div>
+          {v.added.length + v.removed.length + v.moved.length === 0 ? (
+            <p className="text-muted-foreground">No changes from the previous version.</p>
+          ) : (
+            <div className="grid gap-3 md:grid-cols-3">
+              <Changes title="Added" items={v.added} tone="text-[hsl(172_50%_28%)]" />
+              <Changes title="Moved" items={v.moved} tone="text-[hsl(38_70%_30%)]" />
+              <Changes title="Removed" items={v.removed} tone="text-accent" />
+            </div>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}

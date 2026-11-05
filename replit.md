@@ -1,45 +1,41 @@
-# [Project name]
+# Racked & Ready
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A responsive, shared backshop operations app for preparing, cleaning, and putting away members' golf bags.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
-- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- Managed workflows: `artifacts/rackedandready: web` and `artifacts/api-server: API Server`.
+- `pnpm run typecheck` — typecheck all packages.
+- `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and validation schemas.
+- `pnpm --filter @workspace/db run push` — apply development database schema.
+- Authentication uses Replit-managed Clerk. Do not commit, print, or hardcode credentials.
 
-## Stack
+## Source of truth
 
-- pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- User's requirements: `attached_assets/Racked_and_Ready_PRD_1793894022782.md`.
+- API contract: `lib/api-spec/openapi.yaml`.
+- Database schema: `lib/db/src/schema/`.
+- Backend domains: `artifacts/api-server/src/routes/`.
+- Workflow/matching logic: `artifacts/api-server/src/lib/`.
+- Frontend pages: `artifacts/rackedandready/src/pages/`.
+- Frontend theme: `artifacts/rackedandready/src/index.css`.
 
-## Where things live
+## Architecture
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- API uses PostgreSQL-backed operational snapshots with row-level transaction locks. Imports, bag tasks, and accountability events commit together so concurrent device updates do not overwrite each other.
+- Staff PINs and club access codes use salted scrypt hashes; opaque device session tokens are stored hashed. PIN failures lock an account for five minutes after five failures.
+- Application roles are stored in the database and checked on the server. Privileged real-club actions require a Clerk account, not merely a staff phone PIN.
+- The first authenticated user explicitly creates the single-club workspace. Subsequent users must match a verified email entered by the administrator.
+- Browser clients use generated API hooks with cookie authentication. No explicit Clerk token handling in web requests.
+- Operational dates use Mountain Time for the pilot club. Tee sheet calendar dates remain YYYY-MM-DD strings.
+- Development database schema is applied with Drizzle; never add production startup-time DDL. Publishing manages the production schema.
 
-## Architecture decisions
+## User-facing surface
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+The app includes the tee-time ordered pull list, CSV/Excel/paste import preview and changes, manual tee entries, bag registry, requests, cleaning and slot-confirmed racking, misplaced and cleaning reports, activity, settings, staff phone access, and shared-tablet kiosk mode.
 
-## Product
+At `/`, visitors see a labeled fictional demo isolated from real-club data. Sign in or create an account to set up the live club workspace. No default real staff PINs or club access codes are seeded.
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+## Verification
 
-## User preferences
-
-_Populate as you build — explicit user instructions worth remembering across sessions._
-
-## Gotchas
-
-_Populate as you build — sharp edges, "always run X before Y" rules._
-
-## Pointers
-
-- See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+The first build passed the workspace TypeScript check and rendered in desktop and phone previews. Signed-in UI and full browser interaction flows have not yet been exercised.

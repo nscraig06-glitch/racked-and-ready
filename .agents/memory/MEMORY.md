@@ -1,0 +1,1 @@
+- [Pilot operating constraints](pilot-operating-constraints.md) — ClubUnity exports, back-of-house-only use, and email-free staff access are deliberate product constraints.

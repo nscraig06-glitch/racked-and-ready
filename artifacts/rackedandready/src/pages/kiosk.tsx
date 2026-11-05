@@ -1,0 +1,251 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'wouter';
+import { useQueryClient } from '@tanstack/react-query';
+import { useGetBoard, getGetBoardQueryKey, useManageShift, type Staff } from '@workspace/api-client-react';
+import { Search, UserPlus, LogOut, Lock, Bell, Tablet } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
+import { chime, invalidateAll, sortTasks, todayISO, prettyDate } from '@/lib/ops';
+import { EmptyState, ErrorPanel, InlineError, ListSkeleton, LogoMark } from '@/components/kit';
+import { TaskCard } from '@/components/task-card';
+import { CleaningReminder } from '@/components/task-ops';
+import { RequestBagDialog } from '@/components/request-bag';
+import { useWorkspace, isSupervisor } from '@/hooks/use-workspace';
+
+const STICK_MS = 60_000;
+const IDLE_MS = 120_000;
+
+function initials(n: string) {
+  return n.split(' ').map((p) => p[0]).slice(0, 2).join('');
+}
+
+function PinPad({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="space-y-3">
+      <div className="flex justify-center gap-3">
+        {[0, 1, 2, 3].map((i) => <span key={i} className={cn('h-5 w-5 rounded-full border-2 border-primary', value.length > i && 'bg-primary')} />)}
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '<'].map((k) => (
+          <button
+            key={k}
+            type="button"
+            className="min-h-16 rounded-2xl border bg-card font-mono text-2xl font-bold active:scale-95"
+            onClick={() => onChange(k === 'C' ? '' : k === '<' ? value.slice(0, -1) : (value + k).slice(0, 4))}
+            data-testid={`pinpad-${k}`}
+          >
+            {k === '<' ? 'Del' : k}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default function KioskPage() {
+  const ws = useWorkspace();
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const [, nav] = useLocation();
+  const shift = useManageShift();
+  const date = todayISO();
+  const board = useGetBoard({ date }, { query: { queryKey: getGetBoardQueryKey({ date }), refetchInterval: 5000 } });
+  const [tab, setTab] = useState<'pull' | 'clean'>('pull');
+  const [q, setQ] = useState('');
+  const [selAt, setSelAt] = useState<number | null>(null);
+  const [now, setNow] = useState(Date.now());
+  const [checkIn, setCheckIn] = useState<Staff | 'pick' | null>(null);
+  const [exitOpen, setExitOpen] = useState(false);
+  const [exitStaff, setExitStaff] = useState<string>('');
+  const [pin, setPin] = useState('');
+  const lastAct = useRef(Date.now());
+  const seen = useRef<Set<string> | null>(null);
+  const [alert, setAlert] = useState(false);
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    const bump = () => (lastAct.current = Date.now());
+    window.addEventListener('pointerdown', bump);
+    window.addEventListener('keydown', bump);
+    return () => { clearInterval(t); window.removeEventListener('pointerdown', bump); window.removeEventListener('keydown', bump); };
+  }, []);
+
+  useEffect(() => {
+    if (now - lastAct.current > IDLE_MS) {
+      lastAct.current = Date.now();
+      setTab('pull');
+      setQ('');
+      setCheckIn(null);
+      setExitOpen(false);
+      setPin('');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [now]);
+
+  const tasks = board.data?.tasks;
+  useEffect(() => {
+    if (!tasks) return;
+    const reqs = tasks.filter((t) => t.source === 'request' && t.status === 'to_pull').map((t) => t.id);
+    if (!seen.current) { seen.current = new Set(reqs); return; }
+    const fresh = reqs.filter((id) => !seen.current!.has(id));
+    if (fresh.length) { fresh.forEach((id) => seen.current!.add(id)); setAlert(true); chime(); }
+  }, [tasks]);
+
+  const list = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    return sortTasks(tasks ?? [])
+      .filter((t) => (tab === 'pull' ? ['to_pull', 'pulled', 'staged'].includes(t.status) : ['returned', 'cleaned'].includes(t.status)))
+      .filter((t) => !s || `${t.name} ${t.slot}`.toLowerCase().includes(s));
+  }, [tasks, tab, q]);
+
+  if (ws.isLoading) return <div className="p-8"><ListSkeleton /></div>;
+  if (ws.isError || !ws.data) return <div className="p-8"><ErrorPanel error={ws.error} onRetry={() => ws.refetch()} /></div>;
+  const w = ws.data;
+  const onShift = w.staff.filter((s) => s.onShift && s.active);
+  const offShift = w.staff.filter((s) => !s.onShift && s.active);
+  const supers = w.staff.filter((s) => s.active && isSupervisor(s.role));
+  const selected = w.staff.find((s) => s.id === w.selectedStaffId);
+  const remain = selAt ? Math.max(0, Math.ceil((selAt + STICK_MS - now) / 1000)) : null;
+
+  const act = (data: Parameters<typeof shift.mutate>[0]['data'], ok: string, done?: () => void) =>
+    shift.mutate({ data }, {
+      onSuccess: () => { toast({ title: ok }); setPin(''); done?.(); },
+      onError: (e) => toast({ title: 'Not accepted', description: (e as Error).message, variant: 'destructive' }),
+      onSettled: () => invalidateAll(qc),
+    });
+
+  if (!w.kiosk && !w.demo)
+    return (
+      <div className="flex min-h-[100dvh] items-center justify-center p-6">
+        <EmptyState
+          icon={<Tablet className="h-8 w-8" />}
+          title="Kiosk mode is off"
+          body="Turn this device into the shared backshop tablet. Staff check in with their PIN and tap their tile to act."
+          action={<Button size="lg" disabled={shift.isPending} onClick={() => act({ action: 'kiosk_on' }, 'Kiosk started')} data-testid="button-start-kiosk">Start kiosk</Button>}
+        />
+      </div>
+    );
+
+  return (
+    <div className="min-h-[100dvh] bg-background">
+      {w.demo && <div className="bg-[hsl(46_95%_58%)] px-4 py-2 text-center text-sm font-bold text-primary">DEMO KIOSK &middot; fictional members, actions are simulated</div>}
+      <header className="flex items-center gap-4 bg-sidebar px-4 py-3 text-sidebar-foreground md:px-6">
+        <LogoMark className="h-11 w-11" />
+        <div className="flex-1">
+          <div className="font-display text-xl font-extrabold">{w.clubName} backshop</div>
+          <div className="text-sm text-sidebar-foreground/70">{prettyDate(date)} &middot; {new Date(now).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>
+        </div>
+        <Button variant="ghost" className="text-sidebar-foreground" onClick={() => { setExitOpen(true); setPin(''); setExitStaff(supers[0]?.id ?? ''); }} data-testid="button-exit-kiosk">
+          <Lock /> Supervisor
+        </Button>
+      </header>
+
+      <section className="border-b bg-card px-4 py-4 md:px-6">
+        <div className="mb-2 flex items-center justify-between">
+          <div className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">Who is working? Tap your tile.</div>
+          {selected && <div className="text-sm font-semibold" data-testid="text-acting">Acting as {selected.name}{remain !== null && ` · ${remain}s`}</div>}
+        </div>
+        <div className="flex gap-3 overflow-x-auto pb-1">
+          {onShift.map((s) => {
+            const active = s.id === w.selectedStaffId && (remain === null || remain > 0);
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => act({ action: 'select', staffId: s.id }, `${s.name} selected`, () => setSelAt(Date.now()))}
+                className={cn('relative flex min-h-24 min-w-36 shrink-0 flex-col items-start justify-between rounded-2xl border-2 p-3 text-left transition-transform active:scale-95', active ? 'border-primary bg-primary text-primary-foreground' : 'bg-background')}
+                data-testid={`tile-staff-${s.id}`}
+              >
+                <span className={cn('flex h-10 w-10 items-center justify-center rounded-xl font-display font-bold', active ? 'bg-[hsl(46_95%_58%)] text-primary' : 'bg-secondary')}>{initials(s.name)}</span>
+                <span className="font-semibold">{s.name}</span>
+                {active && remain !== null && <span className="absolute bottom-0 left-0 h-1 rounded-full bg-[hsl(46_95%_58%)] transition-all" style={{ width: `${(remain / 60) * 100}%` }} />}
+              </button>
+            );
+          })}
+          <button type="button" onClick={() => { setCheckIn('pick'); setPin(''); }} className="flex min-h-24 min-w-36 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border-2 border-dashed font-semibold" data-testid="tile-check-in">
+            <UserPlus className="h-6 w-6" /> Check in
+          </button>
+        </div>
+      </section>
+
+      <main className="space-y-4 px-4 py-5 md:px-6">
+        {alert && (
+          <button type="button" onClick={() => { setAlert(false); setTab('pull'); }} className="flex w-full items-center gap-3 rounded-2xl bg-accent p-4 text-left text-accent-foreground" data-testid="alert-kiosk-request">
+            <Bell className="flash h-7 w-7" /><span className="font-display text-xl font-bold">New bag request. Tap to view.</span>
+          </button>
+        )}
+        <div className="flex flex-col gap-3 md:flex-row">
+          <div className="grid flex-1 grid-cols-2 gap-2">
+            {(['pull', 'clean'] as const).map((t) => (
+              <button key={t} type="button" onClick={() => setTab(t)} className={cn('min-h-16 rounded-2xl border-2 font-display text-xl font-bold', tab === t ? 'border-primary bg-primary text-primary-foreground' : 'bg-card')} data-testid={`kiosk-tab-${t}`}>
+                {t === 'pull' ? 'Pull & stage' : 'Clean & rack'}
+              </button>
+            ))}
+          </div>
+          <div className="relative md:w-80">
+            <Search className="absolute left-4 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground" />
+            <Input className="h-16 pl-12 text-lg" placeholder="Name or slot" value={q} onChange={(e) => setQ(e.target.value)} data-testid="input-kiosk-search" />
+          </div>
+          <RequestBagDialog date={date} trigger={<Button size="lg" className="h-16 bg-accent border-accent" data-testid="button-kiosk-request">Request bag</Button>} />
+        </div>
+        {tab === 'clean' && <CleaningReminder />}
+        {!selected && !w.demo && <div className="rounded-2xl border-2 border-dashed p-4 text-center font-semibold text-muted-foreground">Tap your tile above before updating bags.</div>}
+        {board.isLoading ? <ListSkeleton /> : board.isError ? <ErrorPanel error={board.error} onRetry={() => board.refetch()} /> : list.length === 0 ? (
+          <EmptyState icon={<Tablet className="h-8 w-8" />} title={tab === 'pull' ? 'Nothing to pull' : 'Nothing to clean'} body="New tee times and returns appear here automatically." />
+        ) : (
+          <div className="space-y-3">{list.map((t, i) => <TaskCard key={t.id} task={t} index={i} big />)}</div>
+        )}
+      </main>
+
+      <Dialog open={!!checkIn} onOpenChange={(o) => !o && setCheckIn(null)}>
+        <DialogContent className="max-w-md rounded-3xl" data-testid="dialog-check-in">
+          <DialogHeader>
+            <DialogTitle className="font-display text-3xl font-extrabold">{checkIn && checkIn !== 'pick' ? checkIn.name : 'Check in'}</DialogTitle>
+            <DialogDescription>Your shift lasts up to 10 hours on this tablet.</DialogDescription>
+          </DialogHeader>
+          {checkIn === 'pick' ? (
+            <div className="grid grid-cols-2 gap-2">
+              {offShift.length === 0 && <p className="col-span-2 text-center text-muted-foreground">Everyone is already checked in.</p>}
+              {offShift.map((s) => (
+                <button key={s.id} type="button" onClick={() => setCheckIn(s)} className="min-h-16 rounded-2xl border-2 bg-card px-3 font-semibold" data-testid={`option-checkin-${s.id}`}>{s.name}</button>
+              ))}
+            </div>
+          ) : checkIn ? (
+            <>
+              <PinPad value={pin} onChange={setPin} />
+              <InlineError error={shift.error} />
+              <Button size="lg" className="h-16 text-xl" disabled={(pin.length !== 4 && !w.demo) || shift.isPending} onClick={() => act({ action: 'check_in', staffId: checkIn.id, pin: pin || undefined }, `${checkIn.name} checked in`, () => { setCheckIn(null); setSelAt(Date.now()); })} data-testid="button-confirm-checkin">
+                Start shift
+              </Button>
+              {checkIn.onShift && (
+                <Button variant="outline" onClick={() => act({ action: 'check_out', staffId: checkIn.id, pin: pin || undefined }, 'Checked out', () => setCheckIn(null))}><LogOut /> Check out</Button>
+              )}
+            </>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={exitOpen} onOpenChange={setExitOpen}>
+        <DialogContent className="max-w-md rounded-3xl" data-testid="dialog-exit-kiosk">
+          <DialogHeader>
+            <DialogTitle className="font-display text-3xl font-extrabold">Supervisor exit</DialogTitle>
+            <DialogDescription>Imports, the registry and settings need a supervisor. Exit kiosk mode with your PIN.</DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-wrap gap-2">
+            {supers.map((s) => (
+              <button key={s.id} type="button" onClick={() => setExitStaff(s.id)} className={cn('min-h-12 rounded-xl border-2 px-4 font-semibold', exitStaff === s.id && 'border-primary bg-primary text-primary-foreground')} data-testid={`option-supervisor-${s.id}`}>{s.name}</button>
+            ))}
+          </div>
+          <PinPad value={pin} onChange={setPin} />
+          <InlineError error={shift.error} />
+          <Button size="lg" className="h-16 text-xl" disabled={!exitStaff || (pin.length !== 4 && !w.demo) || shift.isPending} onClick={() => act({ action: 'kiosk_off', staffId: exitStaff, pin: pin || undefined }, 'Kiosk closed', () => { setExitOpen(false); nav('/settings'); })} data-testid="button-confirm-exit">
+            Exit kiosk
+          </Button>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

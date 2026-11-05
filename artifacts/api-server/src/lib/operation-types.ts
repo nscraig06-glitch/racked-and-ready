@@ -1,0 +1,47 @@
+import type { z } from "zod";
+import type * as V from "@workspace/api-zod";
+
+export type Bag = z.infer<typeof V.GetBagsResponse>[number];
+export type Task = z.infer<typeof V.GetBoardResponse>["tasks"][number];
+export type Staff = z.infer<typeof V.GetWorkspaceResponse>["staff"][number] & {
+  pinHash: string;
+  email: string;
+  clerkId?: string;
+  failedAttempts: number;
+  lockedUntil: number;
+};
+export type Event = z.infer<typeof V.GetActivityResponse>[number];
+export type Report = z.infer<typeof V.GetReportsResponse>[number];
+export type Preview = z.infer<typeof V.PreviewImportResponse>;
+export type Version = z.infer<typeof V.GetImportsResponse>[number] & {
+  rows: Preview["rows"];
+};
+export type State = {
+  clubName: string;
+  accessHash: string;
+  cleaningStandard: string;
+  pinEveryAction: boolean;
+  columnMapping: Record<string, string>;
+  staff: Staff[];
+  bags: Bag[];
+  tasks: Task[];
+  imports: Version[];
+  reports: Report[];
+  activity: Event[];
+};
+export type Session = {
+  namespace: string;
+  userId: string;
+  kiosk: boolean;
+  selectedStaffId: string;
+  selectedAt: number;
+  expiresAt: number;
+  device?: "phone" | "desktop";
+};
+export type Context = {
+  state: State;
+  session: Session;
+  demo: boolean;
+  clerkId: string;
+  actor: Staff | undefined;
+};
