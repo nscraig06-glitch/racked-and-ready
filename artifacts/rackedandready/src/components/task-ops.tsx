@@ -13,7 +13,7 @@ import { SlotTag, InlineError } from '@/components/kit';
 import { cn } from '@/lib/utils';
 
 type Ops = {
-  setStatus: (tasks: BagTask[], status: BagStatus) => void;
+  setStatus: (tasks: BagTask[], status: BagStatus, correctionFrom?: BagStatus) => void;
   editTime: (task: BagTask) => void;
   pending: boolean;
 };
@@ -52,6 +52,7 @@ export function TaskOpsProvider({ children }: { children: ReactNode }) {
   const [actualSlot, setActualSlot] = useState('');
   const [override, setOverride] = useState('');
   const [stage, setStage] = useState<BagTask[] | null>(null);
+  const [stageCorrectionFrom, setStageCorrectionFrom] = useState<BagStatus>();
   const [choice, setChoice] = useState<string>('');
   const [note, setNote] = useState('');
   const [pinOpen, setPinOpen] = useState(false);
@@ -101,6 +102,7 @@ export function TaskOpsProvider({ children }: { children: ReactNode }) {
   const closeAll = () => {
     setRackTask(null);
     setStage(null);
+    setStageCorrectionFrom(undefined);
     setPinOpen(false);
     setElsewhere(false);
     setActualSlot('');
@@ -111,7 +113,7 @@ export function TaskOpsProvider({ children }: { children: ReactNode }) {
   };
 
   const setStatus = useCallback(
-    (tasks: BagTask[], status: BagStatus) => {
+    (tasks: BagTask[], status: BagStatus, correctionFrom?: BagStatus) => {
       if (!tasks.length) return;
       setDialogErr(null);
       if (status === 'racked') {
@@ -122,13 +124,16 @@ export function TaskOpsProvider({ children }: { children: ReactNode }) {
         return;
       }
       if (status === 'staged') {
-        const ok = tasks.filter((t) => t.status === 'pulled' || t.status === 'staged');
+        // On-course bags are moving back to Staged, not skipping the pull step.
+        const ok = tasks.filter((t) => !t.cancelled && (correctionFrom === 'on_course'
+          ? t.status === 'on_course' : t.status === 'pulled' || t.status === 'staged'));
         const skipped = tasks.length - ok.length;
-        if (skipped) toast({ title: 'Pull first', description: `${skipped} bag(s) are not pulled yet and were left out. Mark them Pulled, then stage.`, variant: 'destructive' });
+        if (skipped) toast({ title: 'Cannot stage these bags', description: `${skipped} bag(s) were left out. Pull bags before staging; cancelled or returned bags cannot be staged.`, variant: 'destructive' });
         if (!ok.length) return;
         const prefs = new Set(ok.map((t) => t.stagingPreference ?? ''));
         const single = ok.length === 1 ? ok[0] : null;
         setStage(ok);
+        setStageCorrectionFrom(correctionFrom);
         setNote('');
         if (single?.alternateLocation && single.location) {
           setChoice('other');
@@ -138,7 +143,7 @@ export function TaskOpsProvider({ children }: { children: ReactNode }) {
         else setChoice('prefs');
         return;
       }
-      run({ taskIds: tasks.map((t) => t.id), status });
+      run({ taskIds: tasks.map((t) => t.id), status, correctionFrom });
     },
     [run, toast],
   );
@@ -320,7 +325,7 @@ export function TaskOpsProvider({ children }: { children: ReactNode }) {
                     className="w-full"
                     disabled={change.isPending || !canSubmit}
                     onClick={() => {
-                      const input: StatusInput = { taskIds: stage.map((t) => t.id), status: 'staged' };
+                      const input: StatusInput = { taskIds: stage.map((t) => t.id), status: 'staged', correctionFrom: stageCorrectionFrom };
                       if (choice === 'prefs') input.usePreferences = true;
                       else if (choice === 'other') { input.location = note.trim(); input.alternateLocation = true; }
                       else { input.location = choice; input.alternateLocation = false; }

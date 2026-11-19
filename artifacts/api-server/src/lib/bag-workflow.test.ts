@@ -71,5 +71,85 @@ assert.equal(staged.status, "staged"); assert.equal(pulled.status, "staged");
 assert.equal(staged.location, state.bags[1].stagingPreference || "On Rack");
 assert.equal(pulled.location, state.bags[2].stagingPreference || "On Rack");
 assert.throws(() => changeStatus(ctx, { taskIds: [unpulled.id], status: "staged", location: "Cart" }), /Pulled/);
+// Corrections use the real route, including current whereabouts, staff and audit.
+function correctionFixture(status: "staged" | "on_course" | "returned") {
+  const state = demoState();
+  state.pinEveryAction = false;
+  const task = state.tasks[0], bag = state.bags.find(b => b.id === task.bagId)!;
+  task.status = status; task.cancelled = false; task.alternateLocation = true;
+  task.updatedAt = "2000-01-01T00:00:00Z";
+  task.location = status === "staged" ? "Starter hut" : status === "on_course" ? "On course" : "Return area";
+  bag.active = true; bag.takenHome = false; bag.currentStatus = status; bag.currentLocation = task.location;
+  const ctx = { state, demo: false, clerkId: "", actor: { ...state.staff[0], role: "staff", active: true },
+    session: { namespace: "correction-test", userId: "", kiosk: false, selectedStaffId: "", selectedAt: 0,
+      expiresAt: Date.now() + 999999 } } as Context;
+  return { ctx, task, bag };
+}
+const corrections = [
+  { from: "staged", to: "pulled", location: "Pulled · awaiting staging" },
+  { from: "on_course", to: "staged", location: "Push Cart" },
+  { from: "returned", to: "on_course", location: "On course" },
+] as const;
+for (const { from, to, location } of corrections) {
+  const { ctx, task, bag } = correctionFixture(from);
+  const originalSlot = bag.slot, originalPreference = bag.stagingPreference;
+  const untouched = JSON.stringify(ctx.state);
+  assert.throws(() => changeStatus(ctx, { taskIds: [task.id], status: to, location }),
+    "A stale forward click must not become a correction");
+  assert.equal(JSON.stringify(ctx.state), untouched);
+  changeStatus(ctx, { taskIds: [task.id], status: to, correctionFrom: from, location, device: "phone" });
+  assert.equal(task.status, to); assert.equal(task.location, location);
+  assert.equal(bag.currentStatus, to); assert.equal(bag.currentLocation, location);
+  assert.equal(task.alternateLocation, false);
+  assert.equal(task.updatedBy, ctx.actor!.name);
+  assert.notEqual(task.updatedAt, "2000-01-01T00:00:00Z");
+  assert.equal(bag.slot, originalSlot); assert.equal(bag.stagingPreference, originalPreference);
+  const event = ctx.state.activity.at(-1)!;
+  assert.equal(event.action, "Bag status corrected");
+  assert.equal(event.user, ctx.actor!.name); assert.equal(event.device, "phone");
+  assert.equal(event.bagId, bag.id); assert.equal(event.status, to);
+  assert.ok(event.details.includes(`${from.replace("_", " ")} → ${to.replace("_", " ")}`));
+  // Reversing a mistake must not prevent normal progression afterward.
+  changeStatus(ctx, { taskIds: [task.id], status: from, location: "Cart" });
+  assert.equal(task.status, from); assert.equal(bag.currentStatus, from);
+
+  for (const guard of ["cancelled", "takenHome", "inactive", "stale", "absentTask"] as const) {
+    const f = correctionFixture(from);
+    if (guard === "cancelled") f.task.cancelled = true;
+    if (guard === "takenHome") f.bag.takenHome = true;
+    if (guard === "inactive") f.bag.active = false;
+    if (guard === "stale") f.bag.currentStatus = "cleaned";
+    if (guard === "absentTask") f.task.status = "taken_home";
+    const before = JSON.stringify(f.ctx.state);
+    assert.throws(() => changeStatus(f.ctx, { taskIds: [f.task.id], status: to, correctionFrom: from, location }));
+    assert.equal(JSON.stringify(f.ctx.state), before, `Rejected ${guard} correction must not mutate state`);
+  }
+}
+for (const options of [
+  { location: "  Starter hut  ", alternateLocation: true },
+  { usePreferences: true },
+]) {
+  const { ctx, task, bag } = correctionFixture("on_course");
+  changeStatus(ctx, { taskIds: [task.id], status: "staged", correctionFrom: "on_course", ...options });
+  assert.equal(task.location, options.usePreferences ? bag.stagingPreference || "On Rack" : "Starter hut");
+  assert.equal(bag.currentLocation, task.location);
+  assert.equal(task.alternateLocation, options.alternateLocation ?? false);
+}
+{
+  const { ctx, task } = correctionFixture("on_course");
+  const before = JSON.stringify(ctx.state);
+  assert.throws(() => changeStatus(ctx, { taskIds: [task.id], status: "staged", correctionFrom: "on_course" }), /Choose Cart/);
+  assert.equal(JSON.stringify(ctx.state), before);
+  // A failed batch must not partially change locations or alternate-location markers.
+  const cancelled = { ...task, id: "cancelled-correction", cancelled: true };
+  ctx.state.tasks.push(cancelled);
+  const batchBefore = JSON.stringify(ctx.state);
+  assert.throws(() => changeStatus(ctx, { taskIds: [task.id, cancelled.id], status: "staged", correctionFrom: "on_course", location: "Cart" }), /cancelled/);
+  assert.equal(JSON.stringify(ctx.state), batchBefore);
+  assert.throws(() => changeStatus(ctx, { taskIds: [task.id], status: "pulled" }), /already in use/);
+  assert.throws(() => changeStatus(ctx, { taskIds: [task.id], status: "pulled", correctionFrom: "on_course" }), /previous operational step/);
+  assert.throws(() => changeStatus(ctx, { taskIds: [task.id], status: "staged", correctionFrom: "staged", location: "Cart" }), /moved/);
+}
+console.log("Correction routes passed: all three reversals, location selection, audit attribution, forward progression and safety guards.");
 console.log("Route checks passed: unselected and idle kiosk reads, attribution expiry, location correction, mixed staging and pull-first guard.");
 console.log("Workflow regressions passed: time boundaries, cross-day whereabouts, cancellation/history preservation, absence and staff guard.");

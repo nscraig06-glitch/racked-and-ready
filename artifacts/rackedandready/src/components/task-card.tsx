@@ -46,7 +46,13 @@ export function TaskCard({
   const urgent = isRequest && task.status === 'to_pull' && !cancelled;
   const recent = !!task.recentChange;
   const idx = BACK_ORDER.indexOf(task.status);
-  const back = (idx < 0 ? BACK_ORDER.slice(0, 5) : BACK_ORDER.slice(0, idx)).reverse();
+  const back = task.status === 'taken_home' ? [] : BACK_ORDER.slice(0, Math.max(0, idx)).reverse().filter((s) => {
+    if (cancelled && ['to_pull', 'pulled', 'staged', 'on_course'].includes(s)) return false;
+    if (s === 'pulled') return task.status === 'staged';
+    if (s === 'staged') return task.status === 'on_course';
+    if (s === 'on_course') return task.status === 'returned';
+    return true;
+  });
   const changeFlags = task.flags.filter((f) => f !== 'return_to_rack');
   const otherFlags = task.flags.filter((f) => f === 'return_to_rack');
 
@@ -176,7 +182,8 @@ export function TaskCard({
                 <DropdownMenuSeparator />
                 <DropdownMenuLabel className="text-xs uppercase tracking-wider text-muted-foreground">Move back to</DropdownMenuLabel>
                 {back.map((s) => (
-                  <DropdownMenuItem key={s} className="min-h-11 text-base" onClick={() => ops.setStatus([task], s)} data-testid={`menu-back-${s}-${task.id}`}>
+                  <DropdownMenuItem key={s} className="min-h-11 text-base" onClick={() => ops.setStatus([task], s,
+                    ['pulled', 'staged', 'on_course'].includes(s) ? task.status : undefined)} data-testid={`menu-back-${s}-${task.id}`}>
                     <Undo2 className="mr-2 h-4 w-4" /> {STATUS_META[s].label}
                   </DropdownMenuItem>
                 ))}

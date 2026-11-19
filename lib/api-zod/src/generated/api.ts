@@ -138,6 +138,7 @@ export const ChangeTaskStatusBody = zod.object({
   "taskIds": zod.array(zod.string()).min(1),
   "status": zod.enum(['to_pull', 'pulled', 'staged', 'on_course', 'returned', 'cleaned', 'racked', 'taken_home']),
   "confirmedSlot": zod.string().optional(),
+  "correctionFrom": zod.enum(['to_pull', 'pulled', 'staged', 'on_course', 'returned', 'cleaned', 'racked', 'taken_home']).optional().describe('Explicit backward correction from the displayed status; rejected if the bag has since moved.'),
   "actualSlot": zod.string().optional(),
   "overrideReason": zod.string().optional(),
   "location": zod.string().optional(),

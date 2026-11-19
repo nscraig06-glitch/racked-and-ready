@@ -397,6 +397,10 @@ components:
         taskIds: { type: array, minItems: 1, items: { type: string } }
         status: { $ref: "#/components/schemas/BagStatus" }
         confirmedSlot: { type: string }
+        correctionFrom:
+          allOf:
+            - $ref: "#/components/schemas/BagStatus"
+          description: Explicit backward correction from the displayed status; rejected if the bag has since moved.
         actualSlot: { type: string }
         overrideReason: { type: string }
         location: { type: string }

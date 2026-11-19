@@ -15,3 +15,9 @@ Shared-tablet acting-staff selection expires after inactivity even while operati
 **Why:** Passive refreshes must never keep a previous attendant's identity active and misattribute the next person's actions.
 
 **How to apply:** Keep passive read authorization separate from action attribution. Expiry checks should block writes until someone selects their tile again, without preventing the shared board from loading.
+
+Backward corrections must carry explicit user intent and the status the attendant saw, rather than being inferred solely from the latest stored status.
+
+**Why:** On a shared board, a delayed forward-action click can arrive after another attendant advances the bag. Inferring a correction would silently reverse that attendant's work.
+
+**How to apply:** Keep correction actions separate from forward progression, reject corrections after the bag has moved, and do not weaken cancellation or taken-home checks to enable reversals.

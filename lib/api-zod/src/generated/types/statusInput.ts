@@ -13,6 +13,8 @@ export interface StatusInput {
   taskIds: string[];
   status: BagStatus;
   confirmedSlot?: string;
+  /** Explicit backward correction from the displayed status; rejected if the bag has since moved. */
+  correctionFrom?: BagStatus;
   actualSlot?: string;
   overrideReason?: string;
   location?: string;

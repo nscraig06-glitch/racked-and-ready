@@ -96,20 +96,28 @@ export function changeStatus(ctx: Context, input: z.infer<typeof V.ChangeTaskSta
   });
   for (const task of tasks) {
     const bag = ctx.state.bags.find(b => b.id === task.bagId)!;
-    if (input.status !== "staged") task.alternateLocation = false;
     assert(bag.active && !bag.takenHome, "This bag is inactive or taken home. Check it in first.", 409);
     const current = currentBag(ctx.state, bag);
+    assert(task.status !== "taken_home" && current.currentStatus !== "taken_home", "This bag was taken home. Check it in first.", 409);
+    const backwardStep = task.status === "staged" && input.status === "pulled"
+      || task.status === "on_course" && input.status === "staged"
+      || task.status === "returned" && input.status === "on_course";
+    const correction = input.correctionFrom !== undefined;
+    if (correction) {
+      assert(task.status === input.correctionFrom && current.currentStatus === input.correctionFrom,
+        "This bag has moved since this task. Refresh before correcting it.", 409);
+      assert(backwardStep, "Only the previous operational step can be corrected.");
+    }
     if (input.status === "pulled") {
-      assert(task.status === "to_pull" && ["racked", "to_pull"].includes(current.currentStatus || ""), "This bag is already in use or awaiting cleaning.");
+      assert(correction || task.status === "to_pull" && ["racked", "to_pull"].includes(current.currentStatus || ""), "This bag is already in use or awaiting cleaning.");
     }
     assert(!task.cancelled || !["to_pull", "pulled", "staged", "on_course"].includes(input.status), "This tee time was cancelled.");
     if (input.status === "staged") {
-      assert(["pulled", "staged"].includes(task.status), "Mark the bag Pulled before staging.");
+      assert(correction || ["pulled", "staged"].includes(task.status), "Mark the bag Pulled before staging.");
       const location = input.usePreferences ? bag.stagingPreference || "On Rack" : input.location;
       assert(input.alternateLocation ? !!location?.trim() : stagingLocations.includes(location || ""), "Choose Cart, Push Cart, On Rack, or specify an alternate location.");
     }
-    if (input.status === "pulled") task.location = "Pulled · awaiting staging";
-    if (input.status === "on_course") assert(task.status === "staged", "Stage the bag before sending it on course.");
+    if (input.status === "on_course") assert(correction || task.status === "staged", "Stage the bag before sending it on course.");
   }
   if (input.status === "racked") {
     assert(tasks.length === 1, "Confirm the slot for each bag individually.");
@@ -123,14 +131,19 @@ export function changeStatus(ctx: Context, input: z.infer<typeof V.ChangeTaskSta
     }
   }
   for (const task of tasks) {
+    const previousStatus = task.status;
+    const correction = input.correctionFrom !== undefined;
     if (input.status === "cleaned" && ["to_pull", "pulled", "staged"].includes(task.status)) {
       log(ctx, "Bag returned", `${task.name} · return recorded with cleaning`, task.bagId, "returned", input.device);
     }
     task.status = input.status;
     task.updatedAt = now();
     task.updatedBy = staff.name;
+    if (input.status !== "staged") task.alternateLocation = false;
     if (input.location !== undefined) task.location = input.location;
     const bag = ctx.state.bags.find(b => b.id === task.bagId)!;
+    if (input.status === "to_pull") task.location = bag.slot;
+    if (input.status === "pulled") task.location = "Pulled · awaiting staging";
     if (input.status === "staged") {
       task.location = input.usePreferences ? bag.stagingPreference || "On Rack" : input.location!.trim();
       task.alternateLocation = input.alternateLocation ?? false;
@@ -149,8 +162,8 @@ export function changeStatus(ctx: Context, input: z.infer<typeof V.ChangeTaskSta
       }
     }
     if (input.status === "racked") task.flags = [];
-    log(ctx, `Bag ${input.status.replace("_", " ")}`,
-      `${task.name} · ${task.slot}${input.status === "staged" ? ` · staged ${task.alternateLocation ? "elsewhere: " : "at "}${task.location}` : ""}${input.actualSlot ? ` · placed in ${input.actualSlot}` : ""}${input.overrideReason ? ` · override: ${input.overrideReason}` : ""}`,
+    log(ctx, correction ? "Bag status corrected" : `Bag ${input.status.replace("_", " ")}`,
+      `${task.name} · ${task.slot}${correction ? ` · ${previousStatus.replace("_", " ")} → ${input.status.replace("_", " ")}` : ""}${input.status === "staged" ? ` · staged ${task.alternateLocation ? "elsewhere: " : "at "}${task.location}` : ""}${input.actualSlot ? ` · placed in ${input.actualSlot}` : ""}${input.overrideReason ? ` · override: ${input.overrideReason}` : ""}`,
       task.bagId, input.status, input.device);
     if (input.status === "racked" && input.actualSlot && input.actualSlot.trim().toUpperCase() !== task.slot) {
       ctx.state.reports.push(makeReport(ctx, {
