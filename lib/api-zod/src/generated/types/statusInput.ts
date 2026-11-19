@@ -16,6 +16,8 @@ export interface StatusInput {
   actualSlot?: string;
   overrideReason?: string;
   location?: string;
+  alternateLocation?: boolean;
+  usePreferences?: boolean;
   pin?: string;
   device?: StatusInputDevice;
 }

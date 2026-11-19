@@ -1,19 +1,22 @@
 import { useMemo, useState } from 'react';
-import { useGetBoard, getGetBoardQueryKey } from '@workspace/api-client-react';
-import { Sparkles, MoonStar } from 'lucide-react';
+import { useGetBoard, getGetBoardQueryKey, useGetBags, getGetBagsQueryKey } from '@workspace/api-client-react';
+import { Sparkles, MoonStar, Home } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { sortTasks } from '@/lib/ops';
-import { DateNav, EmptyState, ErrorPanel, ListSkeleton, PageHeader } from '@/components/kit';
+import { DateNav, EmptyState, ErrorPanel, ListSkeleton, PageHeader, SlotTag } from '@/components/kit';
+import { CheckInButton } from '@/components/request-bag';
 import { TaskCard } from '@/components/task-card';
 import { CleaningReminder } from '@/components/task-ops';
 import { useDateParam } from '@/pages/pull-list';
 
-type Tab = 'returned' | 'cleaned' | 'eod';
+type Tab = 'returned' | 'cleaned' | 'eod' | 'home';
 
 export default function CleaningPage() {
   const [date, setDate] = useDateParam();
   const board = useGetBoard({ date }, { query: { queryKey: getGetBoardQueryKey({ date }), refetchInterval: 5000 } });
   const [tab, setTab] = useState<Tab>('returned');
+  const bags = useGetBags({ query: { queryKey: getGetBagsQueryKey(), refetchInterval: 5000 } });
+  const home = useMemo(() => (bags.data ?? []).filter((b) => b.takenHome).sort((a, b) => a.name.localeCompare(b.name)), [bags.data]);
   const [sel, setSel] = useState<Set<string>>(new Set());
 
   const tasks = board.data?.tasks;
@@ -22,15 +25,17 @@ export default function CleaningPage() {
     return {
       returned: all.filter((t) => t.status === 'returned'),
       cleaned: all.filter((t) => t.status === 'cleaned'),
-      eod: all.filter((t) => t.status !== 'racked'),
+      eod: all.filter((t) => t.status !== 'racked' && t.status !== 'taken_home' && !(t.cancelled && t.status === 'to_pull')),
     };
   }, [tasks]);
-  const list = groups[tab];
+  const list = tab === 'home' ? [] : groups[tab];
+  const count = (t: Tab) => (t === 'home' ? home.length : groups[t].length);
 
   const tabs: { id: Tab; label: string; hint: string }[] = [
     { id: 'returned', label: 'To clean', hint: 'Back from the course' },
     { id: 'cleaned', label: 'To rack', hint: 'Clean, needs a slot' },
     { id: 'eod', label: 'Not racked', hint: 'End-of-day sweep' },
+    { id: 'home', label: 'Taken home', hint: 'Out of the building' },
   ];
 
   return (
@@ -39,7 +44,7 @@ export default function CleaningPage() {
         <DateNav date={date} onChange={setDate} />
       </PageHeader>
       <div className="mb-5"><CleaningReminder /></div>
-      <div className="mb-5 grid grid-cols-3 gap-2">
+      <div className="mb-5 grid grid-cols-2 gap-2 md:grid-cols-4">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -50,7 +55,7 @@ export default function CleaningPage() {
           >
             <div className="flex items-baseline justify-between">
               <span className="font-display text-lg font-bold md:text-xl">{t.label}</span>
-              <span className="font-display text-2xl font-extrabold tabular-nums md:text-3xl">{groups[t.id].length}</span>
+              <span className="font-display text-2xl font-extrabold tabular-nums md:text-3xl">{count(t.id)}</span>
             </div>
             <div className={cn('hidden text-sm sm:block', tab === t.id ? 'text-primary-foreground/70' : 'text-muted-foreground')}>{t.hint}</div>
           </button>
@@ -61,7 +66,25 @@ export default function CleaningPage() {
         <BulkClean ids={sel} tasks={groups.returned} onDone={() => setSel(new Set())} />
       )}
 
-      {board.isLoading ? (
+      {tab === 'home' ? (
+        bags.isLoading ? <ListSkeleton /> : bags.isError ? <ErrorPanel error={bags.error} onRetry={() => bags.refetch()} /> : home.length === 0 ? (
+          <EmptyState icon={<Home className="h-8 w-8" />} title="Every bag is in the building" body="Use Taken home on a returned bag when a member carries it out. It shows up here until it comes back." />
+        ) : (
+          <div className="grid gap-3 md:grid-cols-2" data-testid="list-taken-home">
+            {home.map((b, i) => (
+              <div key={b.id} className="rise flex flex-wrap items-center gap-3 rounded-2xl border-2 border-[hsl(24_80%_50%/0.45)] bg-card p-4" style={{ animationDelay: `${Math.min(i, 12) * 30}ms` }} data-testid={`card-home-${b.id}`}>
+                <SlotTag slot={b.slot} size="lg" />
+                <div className="min-w-0 flex-1">
+                  <div className="font-display text-xl font-bold">{b.name}</div>
+                  <div className="truncate text-muted-foreground">{b.description || 'No description'}</div>
+                  {b.stagingPreference && <div className="text-sm font-semibold text-primary">Prefers {b.stagingPreference}</div>}
+                </div>
+                <CheckInButton bag={b} className="w-full md:w-auto" />
+              </div>
+            ))}
+          </div>
+        )
+      ) : board.isLoading ? (
         <ListSkeleton />
       ) : board.isError ? (
         <ErrorPanel error={board.error} onRetry={() => board.refetch()} />

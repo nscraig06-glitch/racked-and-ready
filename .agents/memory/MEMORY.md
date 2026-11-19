@@ -1,1 +1,2 @@
 - [Pilot operating constraints](pilot-operating-constraints.md) — ClubUnity exports, back-of-house-only use, and email-free staff access are deliberate product constraints.
+- [Bag workflow constraints](bag-workflow-constraints.md) — Employee CSV access is narrow; Taken Home preserves identity, slot and history until safe check-in.

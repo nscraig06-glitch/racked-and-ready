@@ -88,8 +88,14 @@ export const GetBoardResponse = zod.object({
   "description": zod.string(),
   "date": zod.string(),
   "teeTime": zod.string(),
-  "status": zod.enum(['to_pull', 'pulled', 'staged', 'returned', 'cleaned', 'racked']),
-  "source": zod.enum(['tee_sheet', 'request']),
+  "status": zod.enum(['to_pull', 'pulled', 'staged', 'on_course', 'returned', 'cleaned', 'racked', 'taken_home']),
+  "source": zod.enum(['tee_sheet', 'request', 'range_only']),
+  "stagingPreference": zod.enum(['Cart', 'Push Cart', 'On Rack']).optional(),
+  "alternateLocation": zod.boolean().optional(),
+  "cancelled": zod.boolean().optional(),
+  "changedAt": zod.string().optional(),
+  "oldTeeTime": zod.string().optional(),
+  "recentChange": zod.boolean().optional(),
   "location": zod.string(),
   "flags": zod.array(zod.string()),
   "updatedAt": zod.string(),
@@ -97,6 +103,8 @@ export const GetBoardResponse = zod.object({
 })),
   "total": zod.number().int(),
   "ready": zod.number().int(),
+  "pulled": zod.number().int().optional(),
+  "staged": zod.number().int().optional(),
   "toPull": zod.number().int(),
   "returned": zod.number().int(),
   "cleaned": zod.number().int(),
@@ -112,11 +120,13 @@ export const GetBoardResponse = zod.object({
 
 export const ChangeTaskStatusBody = zod.object({
   "taskIds": zod.array(zod.string()).min(1),
-  "status": zod.enum(['to_pull', 'pulled', 'staged', 'returned', 'cleaned', 'racked']),
+  "status": zod.enum(['to_pull', 'pulled', 'staged', 'on_course', 'returned', 'cleaned', 'racked', 'taken_home']),
   "confirmedSlot": zod.string().optional(),
   "actualSlot": zod.string().optional(),
   "overrideReason": zod.string().optional(),
   "location": zod.string().optional(),
+  "alternateLocation": zod.boolean().optional(),
+  "usePreferences": zod.boolean().optional(),
   "pin": zod.string().optional(),
   "device": zod.enum(['kiosk', 'phone', 'desktop']).optional()
 })
@@ -130,8 +140,9 @@ export const ChangeTaskStatusResponse = zod.object({
 export const RequestBagBody = zod.object({
   "bagId": zod.string(),
   "date": zod.string(),
-  "neededBy": zod.string(),
-  "location": zod.string()
+  "neededBy": zod.string().optional(),
+  "location": zod.string(),
+  "rangeOnly": zod.boolean().optional()
 })
 
 export const RequestBagResponse = zod.object({
@@ -151,13 +162,27 @@ export const EditTaskResponse = zod.object({
 })
 
 
+export const CheckInBagBody = zod.object({
+  "bagId": zod.string()
+})
+
+export const CheckInBagResponse = zod.object({
+  "ok": zod.boolean(),
+  "message": zod.string()
+})
+
+
 export const GetBagsResponseItem = zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "memberNumber": zod.string(),
   "slot": zod.string(),
   "description": zod.string(),
-  "active": zod.boolean()
+  "active": zod.boolean(),
+  "stagingPreference": zod.enum(['Cart', 'Push Cart', 'On Rack']).optional(),
+  "takenHome": zod.boolean().optional(),
+  "currentStatus": zod.string().optional(),
+  "currentLocation": zod.string().optional()
 })
 export const GetBagsResponse = zod.array(GetBagsResponseItem)
 
@@ -173,7 +198,8 @@ export const SaveBagsBody = zod.object({
   "memberNumber": zod.string(),
   "slot": zod.string().min(1),
   "description": zod.string(),
-  "active": zod.boolean()
+  "active": zod.boolean(),
+  "stagingPreference": zod.enum(['Cart', 'Push Cart', 'On Rack']).optional()
 }))
 })
 
@@ -216,7 +242,11 @@ export const PreviewImportResponse = zod.object({
   "memberNumber": zod.string(),
   "slot": zod.string(),
   "description": zod.string(),
-  "active": zod.boolean()
+  "active": zod.boolean(),
+  "stagingPreference": zod.enum(['Cart', 'Push Cart', 'On Rack']).optional(),
+  "takenHome": zod.boolean().optional(),
+  "currentStatus": zod.string().optional(),
+  "currentLocation": zod.string().optional()
 })),
   "skip": zod.boolean()
 })),

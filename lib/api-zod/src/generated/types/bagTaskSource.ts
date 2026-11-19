@@ -12,4 +12,5 @@ export type BagTaskSource = typeof BagTaskSource[keyof typeof BagTaskSource];
 export const BagTaskSource = {
   tee_sheet: 'tee_sheet',
   request: 'request',
+  range_only: 'range_only',
 } as const;

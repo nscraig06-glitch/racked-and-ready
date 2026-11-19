@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGetBoard, getGetBoardQueryKey, type BagStatus } from '@workspace/api-client-react';
-import { Search, Bell, BellOff, ClipboardList, X } from 'lucide-react';
+import { Search, Bell, BellOff, ClipboardList, X, ArrowDownUp, Ban } from 'lucide-react';
 import { Link } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
-import { STATUS_META, STATUS_ORDER, chime, fmtStamp, minutesOf, nowMinutes, sortTasks, todayISO } from '@/lib/ops';
+import { STATUS_META, STATUS_ORDER, chime, fmtStamp, fmtTime, groupTasks, minutesOf, nowMinutes, sortTasks, todayISO } from '@/lib/ops';
 import { DateNav, EmptyState, ErrorPanel, ListSkeleton, PageHeader, Stat } from '@/components/kit';
 import { TaskCard } from '@/components/task-card';
 import { useTaskOps } from '@/components/task-ops';
-import { RequestBagDialog } from '@/components/request-bag';
+import { RequestBagDialog, RangeOnlyDialog } from '@/components/request-bag';
 
 export function useDateParam() {
   const [date, setDate] = useState(() => sessionStorage.getItem('rr-date') || todayISO());
@@ -26,6 +26,8 @@ export default function PullListPage() {
   const [status, setStatus] = useState<BagStatus | 'all'>('all');
   const [next2h, setNext2h] = useState(false);
   const [showRacked, setShowRacked] = useState(false);
+  const [eodFirst, setEodFirst] = useState(() => localStorage.getItem('rr-eod-first') === '1');
+  useEffect(() => localStorage.setItem('rr-eod-first', eodFirst ? '1' : '0'), [eodFirst]);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [sound, setSound] = useState(() => localStorage.getItem('rr-chime') === '1');
   const [alertIds, setAlertIds] = useState<string[]>([]);
@@ -58,15 +60,17 @@ export default function PullListPage() {
     const now = nowMinutes();
     return sortTasks(tasks ?? []).filter((t) => {
       if (status !== 'all' && t.status !== status) return false;
-      if (status === 'all' && !showRacked && t.status === 'racked') return false;
+      if (status === 'all' && !showRacked && (t.status === 'racked' || t.status === 'taken_home')) return false;
       if (s && !`${t.name} ${t.slot} ${t.memberNumber}`.toLowerCase().includes(s)) return false;
       if (next2h) {
         const m = minutesOf(t.teeTime);
-        if (!(m >= now - 15 && m <= now + 120) && !(t.source === 'request' && t.status === 'to_pull')) return false;
+        if (!(m >= now - 15 && m <= now + 120) && !(t.source === 'request' && t.status === 'to_pull') && t.source !== 'range_only' && !t.recentChange) return false;
       }
       return true;
     });
   }, [tasks, q, status, next2h, showRacked]);
+  const groups = useMemo(() => groupTasks(visible, eodFirst), [visible, eodFirst]);
+  const cancellations = (tasks ?? []).filter((t) => t.cancelled && t.recentChange);
 
   const selected = (tasks ?? []).filter((t) => sel.has(t.id));
   const toggle = (id: string, v: boolean) =>
@@ -84,8 +88,19 @@ export default function PullListPage() {
     <div className="mx-auto max-w-6xl">
       <PageHeader kicker="Backshop" title="Pull list">
         <DateNav date={date} onChange={(d) => { setDate(d); setSel(new Set()); }} />
+        <RangeOnlyDialog date={date} />
         <RequestBagDialog date={date} />
       </PageHeader>
+
+      {cancellations.length > 0 && (
+        <div className="rise mb-4 flex items-start gap-3 rounded-2xl border-2 border-dashed border-accent bg-accent/5 p-4" role="status" data-testid="alert-cancellations">
+          <Ban className="mt-0.5 h-6 w-6 shrink-0 text-accent" />
+          <div>
+            <div className="font-display text-xl font-bold text-accent">Cancelled from the tee sheet</div>
+            <div>{cancellations.map((t) => `${t.name} (${fmtTime(t.oldTeeTime || t.teeTime)}${['pulled', 'staged', 'on_course'].includes(t.status) ? ', already pulled: bring it back' : ', no pull needed'})`).join(' · ')}</div>
+          </div>
+        </div>
+      )}
 
       {pendingRequests.length > 0 && (
         <div className="rise mb-4 flex items-center justify-between gap-3 rounded-2xl bg-accent p-4 text-accent-foreground" role="alert" data-testid="alert-request">
@@ -103,9 +118,10 @@ export default function PullListPage() {
       )}
 
       {b && (
-        <div className="rise mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        <div className="rise mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
           <Stat label="To pull" value={b.toPull} tone="text-accent" onClick={() => setStatus(status === 'to_pull' ? 'all' : 'to_pull')} active={status === 'to_pull'} />
-          <Stat label="Ready" value={b.ready} onClick={() => setStatus(status === 'staged' ? 'all' : 'staged')} active={status === 'staged'} />
+          <Stat label="Pulled" value={b.pulled ?? b.tasks.filter((t) => t.status === 'pulled').length} tone="text-[hsl(38_70%_30%)]" onClick={() => setStatus(status === 'pulled' ? 'all' : 'pulled')} active={status === 'pulled'} />
+          <Stat label="Staged" value={b.staged ?? b.tasks.filter((t) => t.status === 'staged').length} tone="text-[hsl(199_65%_28%)]" onClick={() => setStatus(status === 'staged' ? 'all' : 'staged')} active={status === 'staged'} />
           <Stat label="Returned" value={b.returned} onClick={() => setStatus(status === 'returned' ? 'all' : 'returned')} active={status === 'returned'} />
           <Stat label="Cleaned" value={b.cleaned} tone="text-[hsl(172_50%_28%)]" onClick={() => setStatus(status === 'cleaned' ? 'all' : 'cleaned')} active={status === 'cleaned'} />
           <Stat label="Racked" value={`${b.racked}/${b.total}`} onClick={() => setStatus(status === 'racked' ? 'all' : 'racked')} active={status === 'racked'} />
@@ -125,6 +141,9 @@ export default function PullListPage() {
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => setNext2h(!next2h)} className={cn('min-h-12 rounded-xl border px-4 font-semibold', next2h && 'border-primary bg-primary text-primary-foreground')} data-testid="toggle-next2h">
               Next 2 hours
+            </button>
+            <button type="button" onClick={() => setEodFirst(!eodFirst)} className={cn('flex min-h-12 items-center gap-2 rounded-xl border px-4 font-semibold', eodFirst && 'border-primary bg-primary text-primary-foreground')} aria-pressed={eodFirst} data-testid="toggle-eod-first">
+              <ArrowDownUp className="h-4 w-4" /> {eodFirst ? 'Latest first' : 'Earliest first'}
             </button>
             <label className="flex min-h-12 items-center gap-2 rounded-xl border px-3 font-semibold">
               <Switch checked={showRacked} onCheckedChange={setShowRacked} data-testid="switch-show-racked" /> Racked
@@ -161,9 +180,28 @@ export default function PullListPage() {
           action={!b?.total ? <Link href="/tee-sheet" className="inline-flex min-h-12 items-center rounded-xl bg-primary px-5 font-bold text-primary-foreground">Open tee sheet</Link> : undefined}
         />
       ) : (
-        <div className="space-y-3" data-testid="list-tasks">
-          {visible.map((t, i) => (
-            <TaskCard key={t.id} task={t} index={i} selected={sel.has(t.id)} onSelect={(v) => toggle(t.id, v)} />
+        <div className="space-y-6" data-testid="list-tasks">
+          {groups.map((g) => (
+            <section key={g.key} data-testid={`group-${g.key}`}>
+              <div className={cn('mb-2 flex items-center gap-3 border-b-2 pb-1.5', g.kind === 'pinned' ? 'border-accent' : g.kind === 'range' ? 'border-[hsl(140_40%_38%)]' : 'border-primary/20')}>
+                <h2 className={cn('font-display text-lg font-extrabold uppercase tracking-wide', g.kind === 'pinned' && 'text-accent', g.kind === 'range' && 'text-[hsl(140_45%_26%)]')}>{g.label}</h2>
+                <span className="font-mono text-sm font-semibold text-muted-foreground">{g.tasks.length} {g.tasks.length === 1 ? 'player' : 'players'}</span>
+                {g.kind === 'tee' && g.tasks.length > 4 && <span className="rounded-full bg-[hsl(46_95%_58%)] px-2 py-0.5 text-xs font-bold uppercase text-primary">Large group</span>}
+                <button
+                  type="button"
+                  className="ml-auto min-h-10 rounded-lg px-3 text-sm font-bold text-primary hover:bg-primary/5"
+                  onClick={() => setSel((p) => { const n = new Set(p); const all = g.tasks.every((t) => n.has(t.id)); g.tasks.forEach((t) => (all ? n.delete(t.id) : n.add(t.id))); return n; })}
+                  data-testid={`button-select-group-${g.key}`}
+                >
+                  {g.tasks.every((t) => sel.has(t.id)) ? 'Clear group' : 'Select group'}
+                </button>
+              </div>
+              <div className="space-y-3 pt-2">
+                {g.tasks.map((t, i) => (
+                  <TaskCard key={t.id} task={t} index={i} selected={sel.has(t.id)} onSelect={(v) => toggle(t.id, v)} />
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       )}
@@ -177,7 +215,8 @@ export default function PullListPage() {
           <span className="px-2 font-display text-lg font-bold">{sel.size} selected</span>
           <div className="ml-auto flex gap-2">
             <Button variant="ghost" className="text-primary-foreground" onClick={() => setSel(new Set())}>Clear</Button>
-            <Button className="bg-[hsl(46_95%_58%)] border-[hsl(46_95%_50%)] text-primary" disabled={ops.pending} onClick={() => { ops.setStatus(selected, 'pulled'); setSel(new Set()); }} data-testid="button-bulk-pulled">Mark pulled</Button>
+            <Button className="bg-[hsl(46_95%_58%)] border-[hsl(46_95%_50%)] text-primary" disabled={ops.pending} onClick={() => { ops.setStatus(selected.filter((t) => t.status === 'to_pull' && !t.cancelled), 'pulled'); setSel(new Set()); }} data-testid="button-bulk-pulled">Mark pulled</Button>
+            <Button className="bg-[hsl(199_60%_40%)] border-[hsl(199_60%_34%)]" disabled={ops.pending} onClick={() => { ops.setStatus(selected, 'staged'); setSel(new Set()); }} data-testid="button-bulk-staged">Stage</Button>
             <Button className="bg-[hsl(172_45%_38%)] border-[hsl(172_45%_32%)]" disabled={ops.pending} onClick={() => { ops.setStatus(selected, 'cleaned'); setSel(new Set()); }} data-testid="button-bulk-cleaned">Mark cleaned</Button>
           </div>
         </div>

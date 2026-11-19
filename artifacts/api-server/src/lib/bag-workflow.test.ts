@@ -1,0 +1,75 @@
+import { strict as assert } from "node:assert";
+import { currentBag, recentChange } from "./bag-workflow";
+import { demoState } from "./operation-seed";
+import { commit } from "./tee-import";
+import { actor, supervisor } from "./operation-store";
+import { boardFor, changeStatus } from "../routes/bags";
+import type { Context } from "./operation-types";
+
+const state = demoState();
+const task = state.tasks[0];
+const clock = new Date("2026-11-19T19:00:00Z"); // noon Mountain
+task.date = "2026-11-19"; task.teeTime = "14:30"; task.changedAt = "2026-11-18T00:00:00Z";
+assert.equal(recentChange(task, clock), true);
+task.teeTime = "14:31"; assert.equal(recentChange(task, clock), false);
+task.changedAt = "2026-11-19T16:30:00Z"; assert.equal(recentChange(task, clock), true);
+task.changedAt = "2026-11-19T16:29:59Z"; assert.equal(recentChange(task, clock), false);
+task.oldTeeTime = "13:00"; assert.equal(recentChange(task, clock), true);
+const bag = state.bags[0];
+task.status = "staged"; task.location = "Cart"; task.date = "2020-01-01"; task.updatedAt = "2030-01-01T00:00:00Z";
+assert.equal(currentBag(state, bag).currentStatus, "staged");
+bag.takenHome = true; assert.equal(currentBag(state, bag).currentLocation, "With member");
+const ctx = { state, demo: true, clerkId: "", actor: state.staff[0], session: {
+  namespace: "test", userId: "", kiosk: false, selectedStaffId: state.staff[0].id, selectedAt: Date.now(), expiresAt: Date.now() + 999999,
+} } as Context;
+const originalCount = state.bags.length, date = "2026-11-20";
+bag.takenHome = false;
+commit(ctx, { date, source: "csv", rows: [{ playerName: bag.name, teeTime: "12:00", bagId: bag.id }] });
+const created = state.tasks.find(t => t.date === date && t.bagId === bag.id)!;
+commit(ctx, { date, source: "csv", rows: [{ playerName: "Guest", teeTime: "12:00" }] });
+assert.equal(created.cancelled, true); assert.ok(created.changedAt);
+bag.takenHome = true;
+commit(ctx, { date, source: "csv", rows: [{ playerName: bag.name, teeTime: "14:00", bagId: bag.id }] });
+assert.equal(created.cancelled, true); assert.equal(bag.takenHome, true);
+assert.equal(state.bags.length, originalCount); assert.equal(state.imports.filter(i => i.date === date).length, 3);
+// Check-in creates a new return task. Reimports must not reuse the old absent task.
+created.status = "taken_home";
+bag.takenHome = false;
+const returning = { ...created, id: "checked-in-task", cancelled: false, status: "returned" as const, teeTime: "", updatedAt: "2032-01-01T00:00:00Z" };
+state.tasks.push(returning);
+commit(ctx, { date, source: "csv", rows: [{ playerName: bag.name, teeTime: "15:00", bagId: bag.id }] });
+assert.equal(returning.teeTime, "15:00"); assert.equal(returning.status, "returned");
+assert.equal(created.status, "taken_home");
+ctx.demo = false; ctx.actor = { ...state.staff[0], role: "staff" }; ctx.clerkId = "";
+assert.ok(actor(ctx)); assert.throws(() => supervisor(ctx));
+commit(ctx, { date, source: "csv", rows: [{ playerName: bag.name, teeTime: "15:30", bagId: bag.id }] });
+assert.equal(state.imports.at(-1)?.importedBy, ctx.actor.name);
+// Exercise the actual functions installed on the GET board / POST status routes.
+ctx.session.kiosk = true;
+ctx.session.selectedStaffId = "";
+ctx.session.selectedAt = 0;
+assert.ok(boardFor(ctx, { date }).tasks);
+assert.equal(ctx.session.selectedAt, 0);
+ctx.session.selectedStaffId = state.staff[0].id;
+state.staff[0].onShift = true;
+state.staff[0].expiresAt = "2050-01-01T00:00:00Z";
+const expiredAt = Date.now() - 61000;
+ctx.session.selectedAt = expiredAt;
+for (let n = 0; n < 15; n++) boardFor(ctx, { date });
+assert.equal(ctx.session.selectedAt, expiredAt);
+assert.throws(() => actor(ctx), /Tap your on-shift name/);
+ctx.session.kiosk = false;
+ctx.state.pinEveryAction = false;
+const staged = { ...returning, id: "restage-test", status: "staged" as const, location: "Cart", bagId: state.bags[1].id };
+const pulled = { ...returning, id: "batch-stage-test", status: "pulled" as const, bagId: state.bags[2].id };
+const unpulled = { ...returning, id: "no-skip-test", status: "to_pull" as const, bagId: state.bags[3].id };
+state.tasks.push(staged, pulled, unpulled);
+changeStatus(ctx, { taskIds: [staged.id], status: "staged", alternateLocation: true, location: "Starter hut" });
+assert.equal(staged.location, "Starter hut"); assert.equal(staged.alternateLocation, true);
+changeStatus(ctx, { taskIds: [staged.id, pulled.id], status: "staged", usePreferences: true });
+assert.equal(staged.status, "staged"); assert.equal(pulled.status, "staged");
+assert.equal(staged.location, state.bags[1].stagingPreference || "On Rack");
+assert.equal(pulled.location, state.bags[2].stagingPreference || "On Rack");
+assert.throws(() => changeStatus(ctx, { taskIds: [unpulled.id], status: "staged", location: "Cart" }), /Pulled/);
+console.log("Route checks passed: unselected and idle kiosk reads, attribution expiry, location correction, mixed staging and pull-first guard.");
+console.log("Workflow regressions passed: time boundaries, cross-day whereabouts, cancellation/history preservation, absence and staff guard.");

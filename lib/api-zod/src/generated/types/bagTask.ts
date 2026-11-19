@@ -7,6 +7,7 @@
  */
 import type { BagStatus } from './bagStatus';
 import type { BagTaskSource } from './bagTaskSource';
+import type { BagTaskStagingPreference } from './bagTaskStagingPreference';
 
 export interface BagTask {
   id: string;
@@ -19,6 +20,12 @@ export interface BagTask {
   teeTime: string;
   status: BagStatus;
   source: BagTaskSource;
+  stagingPreference?: BagTaskStagingPreference;
+  alternateLocation?: boolean;
+  cancelled?: boolean;
+  changedAt?: string;
+  oldTeeTime?: string;
+  recentChange?: boolean;
   location: string;
   flags: string[];
   updatedAt: string;

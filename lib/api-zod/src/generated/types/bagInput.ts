@@ -5,6 +5,7 @@
  * Racked & Ready bag room operations
  * OpenAPI spec version: 1.0.0
  */
+import type { BagInputStagingPreference } from './bagInputStagingPreference';
 
 export interface BagInput {
   id?: string;
@@ -15,4 +16,5 @@ export interface BagInput {
   slot: string;
   description: string;
   active: boolean;
+  stagingPreference?: BagInputStagingPreference;
 }

@@ -9,6 +9,7 @@
 export interface RequestInput {
   bagId: string;
   date: string;
-  neededBy: string;
+  neededBy?: string;
   location: string;
+  rangeOnly?: boolean;
 }

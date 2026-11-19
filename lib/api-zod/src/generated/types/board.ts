@@ -12,6 +12,8 @@ export interface Board {
   tasks: BagTask[];
   total: number;
   ready: number;
+  pulled?: number;
+  staged?: number;
   toPull: number;
   returned: number;
   cleaned: number;

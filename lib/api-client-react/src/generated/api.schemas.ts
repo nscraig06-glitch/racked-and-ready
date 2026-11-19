@@ -21,9 +21,11 @@ export const BagStatus = {
   to_pull: 'to_pull',
   pulled: 'pulled',
   staged: 'staged',
+  on_course: 'on_course',
   returned: 'returned',
   cleaned: 'cleaned',
   racked: 'racked',
+  taken_home: 'taken_home',
 } as const;
 
 export type Role = typeof Role[keyof typeof Role];
@@ -72,6 +74,15 @@ export interface WorkspaceInput {
   pin: string;
 }
 
+export type BagStagingPreference = typeof BagStagingPreference[keyof typeof BagStagingPreference];
+
+
+export const BagStagingPreference = {
+  Cart: 'Cart',
+  Push_Cart: 'Push Cart',
+  On_Rack: 'On Rack',
+} as const;
+
 export interface Bag {
   id: string;
   name: string;
@@ -79,7 +90,20 @@ export interface Bag {
   slot: string;
   description: string;
   active: boolean;
+  stagingPreference?: BagStagingPreference;
+  takenHome?: boolean;
+  currentStatus?: string;
+  currentLocation?: string;
 }
+
+export type BagInputStagingPreference = typeof BagInputStagingPreference[keyof typeof BagInputStagingPreference];
+
+
+export const BagInputStagingPreference = {
+  Cart: 'Cart',
+  Push_Cart: 'Push Cart',
+  On_Rack: 'On Rack',
+} as const;
 
 export interface BagInput {
   id?: string;
@@ -90,6 +114,7 @@ export interface BagInput {
   slot: string;
   description: string;
   active: boolean;
+  stagingPreference?: BagInputStagingPreference;
 }
 
 export interface RegistryInput {
@@ -102,6 +127,16 @@ export type BagTaskSource = typeof BagTaskSource[keyof typeof BagTaskSource];
 export const BagTaskSource = {
   tee_sheet: 'tee_sheet',
   request: 'request',
+  range_only: 'range_only',
+} as const;
+
+export type BagTaskStagingPreference = typeof BagTaskStagingPreference[keyof typeof BagTaskStagingPreference];
+
+
+export const BagTaskStagingPreference = {
+  Cart: 'Cart',
+  Push_Cart: 'Push Cart',
+  On_Rack: 'On Rack',
 } as const;
 
 export interface BagTask {
@@ -115,6 +150,12 @@ export interface BagTask {
   teeTime: string;
   status: BagStatus;
   source: BagTaskSource;
+  stagingPreference?: BagTaskStagingPreference;
+  alternateLocation?: boolean;
+  cancelled?: boolean;
+  changedAt?: string;
+  oldTeeTime?: string;
+  recentChange?: boolean;
   location: string;
   flags: string[];
   updatedAt: string;
@@ -126,6 +167,8 @@ export interface Board {
   tasks: BagTask[];
   total: number;
   ready: number;
+  pulled?: number;
+  staged?: number;
   toPull: number;
   returned: number;
   cleaned: number;
@@ -133,6 +176,10 @@ export interface Board {
   openReports: number;
   lastImportAt: string;
   importVersion: number;
+}
+
+export interface BagCheckInInput {
+  bagId: string;
 }
 
 export type StatusInputDevice = typeof StatusInputDevice[keyof typeof StatusInputDevice];
@@ -152,6 +199,8 @@ export interface StatusInput {
   actualSlot?: string;
   overrideReason?: string;
   location?: string;
+  alternateLocation?: boolean;
+  usePreferences?: boolean;
   pin?: string;
   device?: StatusInputDevice;
 }
@@ -159,8 +208,9 @@ export interface StatusInput {
 export interface RequestInput {
   bagId: string;
   date: string;
-  neededBy: string;
+  neededBy?: string;
   location: string;
+  rangeOnly?: boolean;
 }
 
 export interface TaskUpdate {

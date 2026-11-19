@@ -4,7 +4,7 @@ import {
   useGetImports, getGetImportsQueryKey, usePreviewImport, useCommitImport,
   type ImportInputSource, type ImportPreview, type TeeRow, type ImportChange,
 } from '@workspace/api-client-react';
-import { Upload, ClipboardPaste, Plus, Trash2, ArrowRight, Check, History, AlertTriangle, FileSpreadsheet } from 'lucide-react';
+import { Upload, ClipboardPaste, Plus, Trash2, ArrowRight, Check, History, AlertTriangle, FileSpreadsheet, Download, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -12,9 +12,9 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { fmtStamp, fmtTime, invalidateAll, normalizeTime, parseDelimited } from '@/lib/ops';
+import { CSV_HEADERS, HEADER_ALIASES, downloadCsvTemplate, fmtStamp, fmtTime, headerKey, invalidateAll, normalizeTime, parseDelimited } from '@/lib/ops';
 import { DateNav, EmptyState, ErrorPanel, InlineError, ListSkeleton, PageHeader, SlotTag } from '@/components/kit';
-import { useWorkspace } from '@/hooks/use-workspace';
+import { useWorkspace, isSupervisor } from '@/hooks/use-workspace';
 import { useDateParam } from '@/pages/pull-list';
 
 const FIELDS = [
@@ -28,19 +28,42 @@ type Table = { headers: string[]; rows: unknown[][] };
 
 function guess(headers: string[], saved: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
-  const lc = headers.map((h) => h.toLowerCase());
-  const pick = (k: string, words: string[]) => {
-    if (saved[k] && headers.includes(saved[k])) {
-      out[k] = saved[k];
-      return;
-    }
-    const i = lc.findIndex((h) => words.some((w) => h.includes(w)));
-    if (i >= 0) out[k] = headers[i];
-  };
-  pick('playerName', ['player', 'name', 'golfer', 'member name']);
-  pick('teeTime', ['time', 'tee']);
-  pick('memberNumber', ['member #', 'member no', 'number', 'id', '#']);
+  const keys = headers.map(headerKey);
+  const used = new Set<number>();
+  (Object.keys(HEADER_ALIASES) as (keyof typeof HEADER_ALIASES)[]).forEach((k) => {
+    if (saved[k] && headers.includes(saved[k])) { out[k] = saved[k]; used.add(headers.indexOf(saved[k])); }
+  });
+  // exact alias matches first, in priority order, then loose contains
+  for (const pass of ['exact', 'loose'] as const) {
+    (Object.keys(HEADER_ALIASES) as (keyof typeof HEADER_ALIASES)[]).forEach((k) => {
+      if (out[k]) return;
+      for (const alias of HEADER_ALIASES[k]) {
+        const i = keys.findIndex((h, j) => !used.has(j) && (pass === 'exact' ? h === alias : alias.length > 2 && h.includes(alias)));
+        if (i >= 0) { out[k] = headers[i]; used.add(i); return; }
+      }
+    });
+  }
   return out;
+}
+
+function CsvGuide() {
+  return (
+    <div className="rise rounded-3xl border bg-card p-5 md:col-span-2" data-testid="panel-csv-guide">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">Standard CSV format</div>
+          <code className="mt-1 block rounded-lg bg-secondary px-3 py-2 font-mono text-base font-semibold" data-testid="text-csv-headers">{CSV_HEADERS}</code>
+        </div>
+        <Button variant="secondary" onClick={downloadCsvTemplate} data-testid="button-download-template"><Download /> Download Sample CSV Template</Button>
+      </div>
+      <ul className="mt-3 grid gap-1 text-sm text-muted-foreground md:grid-cols-2">
+        <li><b className="text-foreground">player_name</b> required. Names with commas go in quotes: "Okafor, Dele".</li>
+        <li><b className="text-foreground">tee_time</b> required. 07:30, 7:30, 7:30 AM, 1:15 PM or 13:15.</li>
+        <li><b className="text-foreground">member_number</b> optional, but gives the surest bag match. Leave blank if unknown.</li>
+        <li>Headers like Player, Name, Time, Member # also work. Excel-saved files (BOM, Windows line endings) are fine.</li>
+      </ul>
+    </div>
+  );
 }
 
 function Changes({ title, items, tone }: { title: string; items: ImportChange[]; tone: string }) {
@@ -66,27 +89,33 @@ function Changes({ title, items, tone }: { title: string; items: ImportChange[];
 
 export default function TeeSheetPage() {
   const [date, setDate] = useDateParam();
+  const { data: ws } = useWorkspace();
+  const sup = !!ws && (ws.demo || isSupervisor(ws.role));
   const [mode, setMode] = useState<'import' | 'manual' | 'history'>('import');
+  const tabs = ([['import', sup ? 'Import' : 'CSV upload'], ['manual', 'Manual entry'], ['history', 'Versions']] as const).filter(([k]) => sup || k !== 'manual');
   return (
     <div className="mx-auto max-w-6xl">
       <PageHeader kicker="Tomorrow starts here" title="Tee sheet">
         <DateNav date={date} onChange={setDate} />
       </PageHeader>
       <div className="mb-6 inline-flex rounded-2xl border bg-card p-1">
-        {([['import', 'Import'], ['manual', 'Manual entry'], ['history', 'Versions']] as const).map(([k, l]) => (
+        {tabs.map(([k, l]) => (
           <button key={k} type="button" onClick={() => setMode(k)} className={cn('min-h-12 rounded-xl px-5 font-bold', mode === k && 'bg-primary text-primary-foreground')} data-testid={`tab-${k}`}>
             {l}
           </button>
         ))}
       </div>
-      {mode === 'import' && <ImportFlow date={date} onDone={() => setMode('history')} />}
-      {mode === 'manual' && <ManualFlow date={date} onDone={() => setMode('history')} />}
+      {!sup && (
+        <p className="mb-4 flex items-center gap-2 text-sm font-semibold text-muted-foreground" data-testid="text-staff-csv-only"><Lock className="h-4 w-4" /> Staff can upload the standard CSV. Excel, paste and manual entry need a supervisor.</p>
+      )}
+      {mode === 'import' && <ImportFlow date={date} csvOnly={!sup} onDone={() => setMode('history')} />}
+      {mode === 'manual' && sup && <ManualFlow date={date} onDone={() => setMode('history')} />}
       {mode === 'history' && <VersionHistory date={date} />}
     </div>
   );
 }
 
-function ImportFlow({ date, onDone }: { date: string; onDone: () => void }) {
+export function ImportFlow({ date, onDone, csvOnly }: { date: string; onDone: () => void; csvOnly?: boolean }) {
   const { data: ws } = useWorkspace();
   const [table, setTable] = useState<Table | null>(null);
   const [source, setSource] = useState<ImportInputSource>('csv');
@@ -105,6 +134,7 @@ function ImportFlow({ date, onDone }: { date: string; onDone: () => void }) {
   const onFile = async (f: File) => {
     setFileName(f.name);
     try {
+      if (csvOnly && !/\.(csv|txt)$/i.test(f.name)) throw new Error('Upload a .csv file. Save Excel sheets as CSV, or ask a supervisor.');
       if (/\.xlsx$/i.test(f.name)) {
         const mod = await import('read-excel-file/browser');
         const raw = (await mod.readSheet(f)) as unknown as unknown[][];
@@ -139,11 +169,11 @@ function ImportFlow({ date, onDone }: { date: string; onDone: () => void }) {
         <label className="rise dimple-bg flex min-h-64 cursor-pointer flex-col items-center justify-center gap-3 rounded-3xl border-2 border-dashed border-primary/40 p-6 text-center transition-colors hover:border-primary" data-testid="dropzone-file">
           <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary text-primary-foreground"><Upload className="h-8 w-8" /></div>
           <div className="font-display text-2xl font-bold">Upload tee sheet</div>
-          <p className="text-muted-foreground">CSV or Excel (.xlsx) export from your tee sheet system</p>
+          <p className="text-muted-foreground">{csvOnly ? 'Standard CSV file' : 'CSV or Excel (.xlsx) export from your tee sheet system'}</p>
           {fileName && <p className="font-mono text-sm">{fileName}</p>}
-          <input type="file" accept=".csv,.xlsx,.txt" className="sr-only" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} data-testid="input-file" />
+          <input type="file" accept={csvOnly ? '.csv,.txt,text/csv' : '.csv,.xlsx,.txt'} className="sr-only" onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} data-testid="input-file" />
         </label>
-        <div className="rise flex flex-col gap-3 rounded-3xl border bg-card p-5">
+        {!csvOnly && <div className="rise flex flex-col gap-3 rounded-3xl border bg-card p-5">
           <div className="flex items-center gap-2 font-display text-2xl font-bold"><ClipboardPaste className="h-6 w-6" /> Paste from a spreadsheet</div>
           <Textarea className="min-h-40 font-mono text-sm" placeholder={'Player\tTime\tMember #\nHarlan Webb\t7:30 AM\t1042'} value={paste} onChange={(e) => setPaste(e.target.value)} data-testid="input-paste" />
           <Button
@@ -157,7 +187,8 @@ function ImportFlow({ date, onDone }: { date: string; onDone: () => void }) {
           >
             Read pasted rows
           </Button>
-        </div>
+        </div>}
+        <CsvGuide />
         {parseErr && <div className="md:col-span-2"><InlineError error={new Error(parseErr)} /></div>}
       </div>
     );

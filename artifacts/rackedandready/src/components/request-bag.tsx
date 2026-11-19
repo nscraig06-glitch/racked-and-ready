@@ -1,22 +1,22 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useGetBags, getGetBagsQueryKey, useRequestBag, type Bag } from '@workspace/api-client-react';
-import { Search, BellPlus } from 'lucide-react';
+import { useGetBags, getGetBagsQueryKey, useRequestBag, useCheckInBag, type Bag } from '@workspace/api-client-react';
+import { Search, BellPlus, Target, LogIn } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { invalidateAll } from '@/lib/ops';
+import { errMsg, invalidateAll } from '@/lib/ops';
 import { SlotTag, InlineError } from '@/components/kit';
 
 export function BagPicker({ value, onChange, autoFocus }: { value: Bag | null; onChange: (b: Bag | null) => void; autoFocus?: boolean }) {
   const [q, setQ] = useState('');
-  const bags = useGetBags({ query: { queryKey: getGetBagsQueryKey() } });
+  const bags = useGetBags({ query: { queryKey: getGetBagsQueryKey(), refetchInterval: 5000 } });
   const results = useMemo(() => {
     const s = q.trim().toLowerCase();
-    const list = (bags.data ?? []).filter((b) => b.active);
+    const list = (bags.data ?? []).filter((b) => b.active && !b.takenHome);
     if (!s) return list.slice(0, 6);
     return list.filter((b) => `${b.name} ${b.memberNumber} ${b.slot} ${b.description}`.toLowerCase().includes(s)).slice(0, 8);
   }, [q, bags.data]);
@@ -55,7 +55,7 @@ export function BagPicker({ value, onChange, autoFocus }: { value: Bag | null; o
             <span className="truncate text-sm text-muted-foreground">{b.description}</span>
           </button>
         ))}
-        {!bags.isLoading && results.length === 0 && <p className="py-4 text-center text-muted-foreground">No active bag matches.</p>}
+        {!bags.isLoading && results.length === 0 && <p className="py-4 text-center text-muted-foreground">No bag in the room matches. Taken-home bags must be checked in first.</p>}
       </div>
     </div>
   );
@@ -138,5 +138,80 @@ export function RequestBagDialog({ date, trigger }: { date: string; trigger?: Re
         </Button>
       </DialogContent>
     </Dialog>
+  );
+}
+
+export function RangeOnlyDialog({ date, trigger }: { date: string; trigger?: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [bag, setBag] = useState<Bag | null>(null);
+  const req = useRequestBag();
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  return (
+    <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) { setBag(null); req.reset(); } }}>
+      <DialogTrigger asChild>
+        {trigger ?? (
+          <Button variant="secondary" className="border-[hsl(140_40%_38%/0.5)]" data-testid="button-range-only">
+            <Target /> Range only
+          </Button>
+        )}
+      </DialogTrigger>
+      <DialogContent className="max-w-lg rounded-3xl" data-testid="dialog-range-only">
+        <DialogHeader>
+          <DialogTitle className="font-display text-3xl font-extrabold">Range only</DialogTitle>
+          <DialogDescription>Member is hitting balls, not teeing off. No tee time needed. The bag lands in its own Range Only group.</DialogDescription>
+        </DialogHeader>
+        <BagPicker value={bag} onChange={setBag} autoFocus />
+        <InlineError error={req.error} />
+        <Button
+          size="lg"
+          className="bg-[hsl(140_40%_32%)] border-[hsl(140_40%_28%)]"
+          disabled={!bag || req.isPending}
+          onClick={() =>
+            bag &&
+            req.mutate(
+              { data: { bagId: bag.id, date, location: 'Range', rangeOnly: true } },
+              {
+                onSuccess: (r) => {
+                  toast({ title: 'Added to Range Only', description: r.message || bag.name });
+                  setOpen(false);
+                  setBag(null);
+                },
+                onSettled: () => invalidateAll(qc),
+              },
+            )
+          }
+          data-testid="button-submit-range"
+        >
+          {req.isPending ? 'Adding...' : 'Add to range list'}
+        </Button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** One-click re-introduce for taken-home bags. Server moves them to Returned for the normal clean/rack path. */
+export function CheckInButton({ bag, className }: { bag: Bag; className?: string }) {
+  const checkIn = useCheckInBag();
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  return (
+    <Button
+      className={cn('bg-[hsl(24_80%_46%)] border-[hsl(24_80%_40%)] text-[hsl(42_45%_97%)]', className)}
+      disabled={checkIn.isPending}
+      onClick={() =>
+        checkIn.mutate(
+          { data: { bagId: bag.id } },
+          {
+            onSuccess: (r) => toast({ title: `${bag.name} checked in`, description: r.message || 'Back in the room. Clean and rack it as usual.' }),
+            onError: (e) => toast({ title: 'Check-in failed', description: errMsg(e), variant: 'destructive' }),
+            onSettled: () => invalidateAll(qc),
+          },
+        )
+      }
+      data-testid={`button-check-in-${bag.id}`}
+    >
+      <LogIn /> {checkIn.isPending ? 'Checking in...' : 'Check in'}
+    </Button>
   );
 }

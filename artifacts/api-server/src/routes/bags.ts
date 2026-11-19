@@ -1,10 +1,12 @@
 import { Router } from "express";
 import * as V from "@workspace/api-zod";
 import { endpoint, success } from "./operation-helpers";
-import { actor, assert, log, supervisor, verifyPin } from "../lib/operation-store";
+import { actor, assert, log, readAccess, supervisor, verifyPin } from "../lib/operation-store";
+import type { z } from "zod";
 import { now, today, uid } from "../lib/operation-seed";
 import { parseTime, taskForBag, validDate } from "../lib/tee-import";
 import type { Context, Report } from "../lib/operation-types";
+import { currentBag, recentChange, stagingLocations } from "../lib/bag-workflow";
 
 const router = Router();
 export function makeReport(ctx: Context, input: {
@@ -23,12 +25,14 @@ export function makeReport(ctx: Context, input: {
     linkedStaff: last?.user ?? "", linkedAt: last?.createdAt ?? "", resolved: input.resolved ?? false,
   };
 }
-router.get("/board", endpoint(null, V.GetBoardResponse, (ctx, _body, req) => {
-  const { date = today() } = V.GetBoardQueryParams.parse(req.query);
+export function boardFor(ctx: Context, query: unknown) {
+  const { date = today() } = V.GetBoardQueryParams.parse(query);
   validDate(date);
-  const tasks = ctx.state.tasks.filter(t => t.date === date).map(task => {
+  readAccess(ctx);
+  const tasks = ctx.state.tasks.filter(t => t.date === date && t.status !== "taken_home" && !ctx.state.bags.find(b => b.id === t.bagId)?.takenHome).map(task => {
     const bag = ctx.state.bags.find(b => b.id === task.bagId);
-    return bag ? { ...task, name: bag.name, slot: bag.slot, description: bag.description } : task;
+    return bag ? { ...task, name: bag.name, slot: bag.slot, description: bag.description,
+      stagingPreference: bag.stagingPreference || "On Rack", recentChange: recentChange(task) } : task;
   }).sort((a, b) => {
     const aRequest = a.source === "request" && a.status === "to_pull";
     const bRequest = b.source === "request" && b.status === "to_pull";
@@ -37,15 +41,30 @@ router.get("/board", endpoint(null, V.GetBoardResponse, (ctx, _body, req) => {
   const latest = ctx.state.imports.filter(v => v.date === date).at(-1);
   return {
     date, tasks, total: tasks.length, ready: tasks.filter(t => ["pulled", "staged"].includes(t.status)).length,
-    toPull: tasks.filter(t => t.status === "to_pull").length, returned: tasks.filter(t => t.status === "returned").length,
+    pulled: tasks.filter(t => t.status === "pulled").length, staged: tasks.filter(t => t.status === "staged").length,
+    toPull: tasks.filter(t => t.status === "to_pull" && !t.cancelled).length, returned: tasks.filter(t => t.status === "returned").length,
     cleaned: tasks.filter(t => t.status === "cleaned").length, racked: tasks.filter(t => t.status === "racked").length,
     openReports: ctx.state.reports.filter(r => !r.resolved).length,
     lastImportAt: latest?.importedAt ?? "", importVersion: latest?.version ?? 0,
   };
-}));
+}
+router.get("/board", endpoint(null, V.GetBoardResponse, (ctx, _body, req) => boardFor(ctx, req.query)));
 router.get("/bags", endpoint(null, V.GetBagsResponse, ctx => {
-  actor(ctx);
-  return ctx.state.bags;
+  readAccess(ctx);
+  return ctx.state.bags.map(b => currentBag(ctx.state, b));
+}));
+router.post("/bags/check-in", endpoint(V.CheckInBagBody, V.CheckInBagResponse, (ctx, input) => {
+  const staff = actor(ctx);
+  const bag = ctx.state.bags.find(b => b.id === input.bagId);
+  assert(bag?.active && bag.takenHome, "Only an active, taken-home bag can be checked in.", 409);
+  bag.takenHome = false;
+  bag.currentStatus = "returned";
+  bag.currentLocation = "Return area";
+  const task = taskForBag(ctx, bag.id, today(), "", "request");
+  task.status = "returned"; task.location = "Return area"; task.updatedBy = staff.name;
+  ctx.state.tasks.push(task);
+  log(ctx, "Bag checked in", `${bag.name} · awaiting cleaning`, bag.id, "returned");
+  return success("Checked in. Clean and rack the bag next.");
 }));
 router.post("/bags", endpoint(V.SaveBagsBody, V.SaveBagsResponse, (ctx, input) => {
   supervisor(ctx);
@@ -53,7 +72,8 @@ router.post("/bags", endpoint(V.SaveBagsBody, V.SaveBagsResponse, (ctx, input) =
   for (const item of input.bags) {
     const index = next.findIndex(b => b.id === item.id);
     assert(!item.id || index >= 0, "Bag not found.", 404);
-    const bag = { ...item, id: item.id || uid(), name: item.name.trim(), slot: item.slot.trim().toUpperCase() };
+    const bag = { ...(index >= 0 ? next[index] : {}), ...item, id: item.id || uid(),
+      name: item.name.trim(), slot: item.slot.trim().toUpperCase(), stagingPreference: item.stagingPreference || next[index]?.stagingPreference || "On Rack" as const };
     assert(bag.name && bag.slot, "Name and storage slot are required.");
     if (index >= 0) next[index] = bag;
     else next.push(bag);
@@ -64,7 +84,7 @@ router.post("/bags", endpoint(V.SaveBagsBody, V.SaveBagsResponse, (ctx, input) =
   log(ctx, "Registry updated", `${input.bags.length} bag record${input.bags.length === 1 ? "" : "s"} saved`);
   return success("Bag registry saved.");
 }));
-router.post("/tasks/status", endpoint(V.ChangeTaskStatusBody, V.ChangeTaskStatusResponse, (ctx, input) => {
+export function changeStatus(ctx: Context, input: z.infer<typeof V.ChangeTaskStatusBody>) {
   const staff = actor(ctx);
   if (ctx.state.pinEveryAction && !ctx.demo) {
     verifyPin(staff, input.pin ?? "");
@@ -74,6 +94,23 @@ router.post("/tasks/status", endpoint(V.ChangeTaskStatusBody, V.ChangeTaskStatus
     assert(task, "Bag task not found.", 404);
     return task;
   });
+  for (const task of tasks) {
+    const bag = ctx.state.bags.find(b => b.id === task.bagId)!;
+    if (input.status !== "staged") task.alternateLocation = false;
+    assert(bag.active && !bag.takenHome, "This bag is inactive or taken home. Check it in first.", 409);
+    const current = currentBag(ctx.state, bag);
+    if (input.status === "pulled") {
+      assert(task.status === "to_pull" && ["racked", "to_pull"].includes(current.currentStatus || ""), "This bag is already in use or awaiting cleaning.");
+    }
+    assert(!task.cancelled || !["to_pull", "pulled", "staged", "on_course"].includes(input.status), "This tee time was cancelled.");
+    if (input.status === "staged") {
+      assert(["pulled", "staged"].includes(task.status), "Mark the bag Pulled before staging.");
+      const location = input.usePreferences ? bag.stagingPreference || "On Rack" : input.location;
+      assert(input.alternateLocation ? !!location?.trim() : stagingLocations.includes(location || ""), "Choose Cart, Push Cart, On Rack, or specify an alternate location.");
+    }
+    if (input.status === "pulled") task.location = "Pulled · awaiting staging";
+    if (input.status === "on_course") assert(task.status === "staged", "Stage the bag before sending it on course.");
+  }
   if (input.status === "racked") {
     assert(tasks.length === 1, "Confirm the slot for each bag individually.");
     for (const task of tasks) {
@@ -93,9 +130,27 @@ router.post("/tasks/status", endpoint(V.ChangeTaskStatusBody, V.ChangeTaskStatus
     task.updatedAt = now();
     task.updatedBy = staff.name;
     if (input.location !== undefined) task.location = input.location;
+    const bag = ctx.state.bags.find(b => b.id === task.bagId)!;
+    if (input.status === "staged") {
+      task.location = input.usePreferences ? bag.stagingPreference || "On Rack" : input.location!.trim();
+      task.alternateLocation = input.alternateLocation ?? false;
+    }
+    if (input.status === "racked") task.location = input.actualSlot?.trim().toUpperCase() || bag.slot;
+    if (input.status === "returned") task.location = "Return area";
+    if (input.status === "cleaned") task.location = "Cleaned · awaiting rack";
+    if (input.status === "on_course") task.location = "On course";
+    bag.currentStatus = input.status;
+    bag.currentLocation = task.location;
+    if (input.status === "taken_home") {
+      bag.takenHome = true; bag.currentLocation = "With member";
+      for (const other of ctx.state.tasks.filter(t => t.bagId === bag.id && t.id !== task.id && !["racked", "taken_home"].includes(t.status))) {
+        other.cancelled = true;
+        other.status = "taken_home";
+      }
+    }
     if (input.status === "racked") task.flags = [];
     log(ctx, `Bag ${input.status.replace("_", " ")}`,
-      `${task.name} · ${task.slot}${input.actualSlot ? ` · placed in ${input.actualSlot}` : ""}${input.overrideReason ? ` · override: ${input.overrideReason}` : ""}`,
+      `${task.name} · ${task.slot}${input.status === "staged" ? ` · staged ${task.alternateLocation ? "elsewhere: " : "at "}${task.location}` : ""}${input.actualSlot ? ` · placed in ${input.actualSlot}` : ""}${input.overrideReason ? ` · override: ${input.overrideReason}` : ""}`,
       task.bagId, input.status, input.device);
     if (input.status === "racked" && input.actualSlot && input.actualSlot.trim().toUpperCase() !== task.slot) {
       ctx.state.reports.push(makeReport(ctx, {
@@ -105,24 +160,30 @@ router.post("/tasks/status", endpoint(V.ChangeTaskStatusBody, V.ChangeTaskStatus
     }
   }
   return success(`${tasks.length} bag${tasks.length === 1 ? "" : "s"} marked ${input.status.replace("_", " ")}.`);
-}));
+}
+router.post("/tasks/status", endpoint(V.ChangeTaskStatusBody, V.ChangeTaskStatusResponse, changeStatus));
 router.post("/tasks/request", endpoint(V.RequestBagBody, V.RequestBagResponse, (ctx, input) => {
   actor(ctx);
   validDate(input.date);
-  const time = parseTime(input.neededBy);
-  assert(time, "Choose a valid needed-by time.");
-  let task = ctx.state.tasks.find(t => t.bagId === input.bagId && t.date === input.date);
+  const bag = ctx.state.bags.find(b => b.id === input.bagId);
+  assert(bag?.active && !bag.takenHome, "Bag is inactive or taken home. Check it in first.");
+  const time = input.rangeOnly ? "" : parseTime(input.neededBy || "");
+  assert(input.rangeOnly || time, "Choose a valid needed-by time.");
+  let task = ctx.state.tasks.filter(t => t.bagId === input.bagId && t.date === input.date && t.status !== "taken_home")
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
   if (!task) {
     task = taskForBag(ctx, input.bagId, input.date, time, "request");
     ctx.state.tasks.push(task);
   } else {
-    assert(!["pulled", "staged"].includes(task.status), "This bag is already pulled.");
+    assert(!["pulled", "staged", "on_course", "returned", "cleaned"].includes(task.status), "This bag is already in use.");
     task.status = "to_pull";
     task.source = "request";
     task.teeTime = time;
     task.updatedAt = now();
     task.updatedBy = actor(ctx).name;
   }
+  task.source = input.rangeOnly ? "range_only" : "request";
+  task.cancelled = false;
   task.location = input.location.trim();
   log(ctx, "Bag requested", `${task.name} · needed by ${time} · ${task.location}`, task.bagId);
   return success("Bag request added to the pull list.");
@@ -133,6 +194,8 @@ router.post("/tasks/edit", endpoint(V.EditTaskBody, V.EditTaskResponse, (ctx, in
   assert(task, "Bag task not found.", 404);
   const time = parseTime(input.teeTime);
   assert(time, "Choose a valid tee time.");
+  task.oldTeeTime = task.teeTime;
+  task.changedAt = now();
   task.teeTime = time;
   task.flags = [...new Set([...task.flags, "time_changed"])];
   task.updatedAt = now(); task.updatedBy = actor(ctx).name;
@@ -140,7 +203,7 @@ router.post("/tasks/edit", endpoint(V.EditTaskBody, V.EditTaskResponse, (ctx, in
   return success("Tee time updated.");
 }));
 router.get("/reports", endpoint(null, V.GetReportsResponse, ctx => {
-  actor(ctx);
+  readAccess(ctx);
   return ctx.state.reports.slice().reverse();
 }));
 router.post("/reports", endpoint(V.SaveReportBody, V.SaveReportResponse, (ctx, input) => {

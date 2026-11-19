@@ -8,10 +8,14 @@
 
 export * from './activity';
 export * from './bag';
+export * from './bagCheckInInput';
 export * from './bagInput';
+export * from './bagInputStagingPreference';
+export * from './bagStagingPreference';
 export * from './bagStatus';
 export * from './bagTask';
 export * from './bagTaskSource';
+export * from './bagTaskStagingPreference';
 export * from './board';
 export * from './getActivityParams';
 export * from './getBoardParams';

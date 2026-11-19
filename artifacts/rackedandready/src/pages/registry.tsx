@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useGetBags, getGetBagsQueryKey, useSaveBags, type Bag, type BagInput } from '@workspace/api-client-react';
-import { Search, Plus, Upload, Pencil, Archive, RotateCcw } from 'lucide-react';
+import { Search, Plus, Upload, Pencil, Archive, RotateCcw, MapPin, Home } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -10,18 +10,20 @@ import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { invalidateAll, parseDelimited } from '@/lib/ops';
+import { STAGING_CHOICES, invalidateAll, parseDelimited, stageLabel, type StagingChoice } from '@/lib/ops';
+import { CheckInButton } from '@/components/request-bag';
 import { EmptyState, ErrorPanel, InlineError, ListSkeleton, PageHeader, SlotTag } from '@/components/kit';
 
-const blank: BagInput = { name: '', memberNumber: '', slot: '', description: '', active: true };
+const blank: BagInput = { name: '', memberNumber: '', slot: '', description: '', active: true, stagingPreference: 'On Rack' };
 
 export default function RegistryPage() {
-  const bags = useGetBags({ query: { queryKey: getGetBagsQueryKey() } });
+  const bags = useGetBags({ query: { queryKey: getGetBagsQueryKey(), refetchInterval: 5000 } });
   const save = useSaveBags();
   const qc = useQueryClient();
   const { toast } = useToast();
   const [q, setQ] = useState('');
   const [showInactive, setShowInactive] = useState(false);
+  const [onlyHome, setOnlyHome] = useState(false);
   const [edit, setEdit] = useState<BagInput | null>(null);
   const [bulk, setBulk] = useState(false);
 
@@ -29,9 +31,10 @@ export default function RegistryPage() {
     const s = q.trim().toLowerCase();
     return (bags.data ?? [])
       .filter((b) => showInactive || b.active)
+      .filter((b) => !onlyHome || b.takenHome)
       .filter((b) => !s || `${b.name} ${b.memberNumber} ${b.slot} ${b.description}`.toLowerCase().includes(s))
       .sort((a, b) => a.slot.localeCompare(b.slot, undefined, { numeric: true }));
-  }, [bags.data, q, showInactive]);
+  }, [bags.data, q, showInactive, onlyHome]);
 
   const persist = (items: BagInput[], msg: string, done?: () => void) =>
     save.mutate({ data: { bags: items } }, {
@@ -40,7 +43,7 @@ export default function RegistryPage() {
       onSettled: () => invalidateAll(qc),
     });
 
-  const toInput = (b: Bag): BagInput => ({ id: b.id, name: b.name, memberNumber: b.memberNumber, slot: b.slot, description: b.description, active: b.active });
+  const toInput = (b: Bag): BagInput => ({ id: b.id, name: b.name, memberNumber: b.memberNumber, slot: b.slot, description: b.description, active: b.active, ...(b.stagingPreference ? { stagingPreference: b.stagingPreference } : {}) });
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -56,17 +59,26 @@ export default function RegistryPage() {
         <label className="flex min-h-12 items-center gap-2 rounded-xl border bg-card px-4 font-semibold">
           <Switch checked={showInactive} onCheckedChange={setShowInactive} data-testid="switch-inactive" /> Show inactive
         </label>
+        <label className="flex min-h-12 items-center gap-2 rounded-xl border bg-card px-4 font-semibold">
+          <Switch checked={onlyHome} onCheckedChange={setOnlyHome} data-testid="switch-taken-home" /> Taken home only ({(bags.data ?? []).filter((b) => b.takenHome).length})
+        </label>
       </div>
       {bags.isLoading ? <ListSkeleton /> : bags.isError ? <ErrorPanel error={bags.error} onRetry={() => bags.refetch()} /> : list.length === 0 ? (
         <EmptyState icon={<Archive className="h-8 w-8" />} title={bags.data?.length ? 'No bag matches' : 'The room is empty'} body="Add bags one at a time or import your whole storage map from a CSV." />
       ) : (
         <div className="grid gap-2 md:grid-cols-2">
           {list.map((b, i) => (
-            <div key={b.id} className={cn('rise flex items-center gap-3 rounded-2xl border bg-card p-3', !b.active && 'opacity-55')} style={{ animationDelay: `${Math.min(i, 14) * 20}ms` }} data-testid={`card-bag-${b.id}`}>
+            <div key={b.id} className={cn('rise flex items-center gap-3 rounded-2xl border bg-card p-3', !b.active && 'opacity-55', b.takenHome && 'border-2 border-[hsl(24_80%_50%/0.45)]')} style={{ animationDelay: `${Math.min(i, 14) * 20}ms` }} data-testid={`card-bag-${b.id}`}>
               <SlotTag slot={b.slot} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2"><span className="truncate font-display text-lg font-bold">{b.name}</span>{b.memberNumber && <span className="font-mono text-sm text-muted-foreground">#{b.memberNumber}</span>}</div>
                 <div className="truncate text-muted-foreground">{b.active ? b.description || 'No description' : 'Inactive'}</div>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm">
+                  <StageChip bag={b} />
+                  {b.currentLocation && !b.takenHome && <span className="flex items-center gap-1 font-semibold text-foreground/80" data-testid={`text-bag-location-${b.id}`}><MapPin className="h-3.5 w-3.5" />{b.currentLocation}</span>}
+                  {b.stagingPreference && <span className="rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-bold text-primary" data-testid={`text-bag-pref-${b.id}`}>{b.stagingPreference}</span>}
+                </div>
+                {b.takenHome && b.active && <CheckInButton bag={b} className="mt-2 min-h-11" />}
               </div>
               <Button variant="ghost" size="icon" aria-label="Edit" onClick={() => { save.reset(); setEdit(toInput(b)); }} data-testid={`button-edit-bag-${b.id}`}><Pencil className="!size-5" /></Button>
               <Button variant="ghost" size="icon" aria-label={b.active ? 'Deactivate' : 'Reactivate'} disabled={save.isPending} onClick={() => persist([{ ...toInput(b), active: !b.active }], b.active ? 'Bag deactivated' : 'Bag reactivated')} data-testid={`button-toggle-bag-${b.id}`}>
@@ -91,6 +103,14 @@ export default function RegistryPage() {
                 <div className="space-y-1.5"><Label>Slot</Label><Input required className="h-12 font-mono text-lg" value={edit.slot} onChange={(e) => setEdit({ ...edit, slot: e.target.value })} data-testid="input-bag-slot" /></div>
               </div>
               <div className="space-y-1.5"><Label>Description</Label><Input className="h-12 text-base" placeholder="Black Titleist stand bag, red headcovers" value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} data-testid="input-bag-description" /></div>
+              <div className="space-y-1.5">
+                <Label>Default staging</Label>
+                <div className="grid grid-cols-3 gap-2">
+                  {STAGING_CHOICES.map((c) => (
+                    <button key={c} type="button" onClick={() => setEdit({ ...edit, stagingPreference: c })} className={cn('min-h-12 rounded-xl border-2 text-sm font-bold', edit.stagingPreference === c ? 'border-primary bg-primary text-primary-foreground' : 'bg-card')} data-testid={`option-pref-${c.replace(' ', '-').toLowerCase()}`}>{c}</button>
+                  ))}
+                </div>
+              </div>
               <label className="flex items-center gap-2 font-semibold"><Switch checked={edit.active} onCheckedChange={(v) => setEdit({ ...edit, active: v })} /> Active</label>
               <InlineError error={save.error} />
               <Button type="submit" size="lg" className="w-full" disabled={save.isPending} data-testid="button-save-bag">{save.isPending ? 'Saving...' : 'Save bag'}</Button>
@@ -111,12 +131,15 @@ function BulkDialog({ open, onOpenChange, existing, onSave, pending, error }: { 
     if (rows.length < 2) return [];
     const h = rows[0].map((x) => x.toLowerCase());
     const col = (...w: string[]) => h.findIndex((x) => w.some((y) => x.includes(y)));
-    const [n, m, s, d, a] = [col('name'), col('member', 'number', '#'), col('slot', 'rack', 'location'), col('desc'), col('active')];
+    const [n, m, s, d, a, p] = [col('name'), col('member', 'number', '#'), col('slot', 'rack', 'location'), col('desc'), col('active'), col('staging', 'preference', 'pref')];
     if (n < 0 || s < 0) return [];
     return rows.slice(1).map((r): BagInput => {
       const memberNumber = m >= 0 ? r[m] ?? '' : '';
       const match = existing.find((b) => (memberNumber && b.memberNumber === memberNumber) || (!memberNumber && b.name.toLowerCase() === (r[n] ?? '').toLowerCase()));
+      const prefRaw = p >= 0 ? (r[p] ?? '').trim().toLowerCase().replace(/[^a-z]/g, '') : '';
+      const pref = STAGING_CHOICES.find((c) => c.toLowerCase().replace(/[^a-z]/g, '') === prefRaw) ?? match?.stagingPreference as StagingChoice | undefined;
       return {
+        ...(pref ? { stagingPreference: pref } : {}),
         id: match?.id,
         name: r[n] ?? '',
         memberNumber,
@@ -132,7 +155,7 @@ function BulkDialog({ open, onOpenChange, existing, onSave, pending, error }: { 
       <DialogContent className="max-w-2xl rounded-3xl" data-testid="dialog-bulk">
         <DialogHeader>
           <DialogTitle className="font-display text-3xl font-extrabold">Bulk import bags</DialogTitle>
-          <DialogDescription>Columns: name, member number, slot, description, active (optional). Existing members update in place; active = no deactivates.</DialogDescription>
+          <DialogDescription>Columns: name, member number, slot, description, active and staging (Cart, Push Cart, On Rack) optional. Existing members update in place; active = no deactivates.</DialogDescription>
         </DialogHeader>
         <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed font-semibold">
           <Upload className="h-5 w-5" /> Choose CSV file
@@ -152,5 +175,19 @@ function BulkDialog({ open, onOpenChange, existing, onSave, pending, error }: { 
         <Button size="lg" disabled={!parsed.length || pending} onClick={() => onSave(parsed)} data-testid="button-save-bulk">{pending ? 'Saving...' : `Save ${parsed.length} bags`}</Button>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function StageChip({ bag }: { bag: Bag }) {
+  const label = stageLabel(bag.currentStatus, bag.takenHome);
+  const tone =
+    label === 'Taken home' ? 'bg-[hsl(24_80%_50%/0.14)] text-[hsl(24_75%_32%)] border-[hsl(24_80%_50%/0.45)]'
+    : label === 'Stored' ? 'bg-[hsl(222_20%_50%/0.1)] text-[hsl(222_25%_35%)] border-[hsl(222_20%_50%/0.3)]'
+    : label === 'On course' ? 'bg-[hsl(140_40%_38%/0.14)] text-[hsl(140_45%_24%)] border-[hsl(140_40%_38%/0.4)]'
+    : 'bg-[hsl(46_95%_58%/0.25)] text-[hsl(38_70%_26%)] border-[hsl(46_90%_45%/0.5)]';
+  return (
+    <span className={cn('inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-bold uppercase tracking-wide', tone)} data-testid={`status-bag-${bag.id}`}>
+      {label === 'Taken home' && <Home className="h-3 w-3" />}{label}
+    </span>
   );
 }

@@ -38,4 +38,7 @@ At `/`, visitors see a labeled fictional demo isolated from real-club data. Sign
 
 ## Verification
 
-The first build passed the workspace TypeScript check and rendered in desktop and phone previews. Signed-in UI and full browser interaction flows have not yet been exercised.
+Daily workflows pass the workspace TypeScript check and `pnpm --filter @workspace/api-server run test:workflows`.
+An isolated-demo browser pass exercised CSV preview/commit/move/cancellation, staging preferences and custom locations, On Course, Taken Home/check-in/clean/rack, Range Only, EOD ordering, kiosk CSV attribution and registry cross-tab sync. Real-club phone and kiosk PIN entry were not exercised.
+
+Workflow additions are optional fields in the existing transactional JSONB snapshot, with backward-compatible defaults; no relational schema migration or record reset is needed. Bag absence is independent of administrative activation. Current whereabouts persist across tee-sheet dates; import change timestamps are separate from physical status timestamps. Registry and operational board queries poll every five seconds.

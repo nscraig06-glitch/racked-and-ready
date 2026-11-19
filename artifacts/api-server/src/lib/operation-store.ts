@@ -56,6 +56,10 @@ export function actor(ctx: Context): Staff {
   ctx.session.selectedAt = Date.now();
   return selected;
 }
+/** Passive reads must never require or renew a kiosk's acting-staff selection. */
+export function readAccess(ctx: Context) {
+  assert(ctx.demo || ctx.session.kiosk || ctx.actor?.active, "Sign in to continue.", 401);
+}
 export function log(ctx: Context, action: string, details: string, bagId = "", status = "", device = "") {
   const user = actor(ctx);
   ctx.state.activity.push({
@@ -111,6 +115,10 @@ export async function withContext<T>(req: Request, res: Response,
       [namespace, JSON.stringify(demo ? demoState() : emptyState())]);
     const row = await client.query("SELECT data FROM club_operations WHERE id=$1 FOR UPDATE", [namespace]);
     const state = row.rows[0].data as State;
+    for (const bag of state.bags) {
+      bag.stagingPreference ??= "On Rack";
+      bag.takenHome ??= bag.currentStatus === "taken_home";
+    }
     let current: Staff | undefined;
     if (clerkId) {
       current = state.staff.find(s => s.clerkId === clerkId && s.active);

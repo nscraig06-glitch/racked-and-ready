@@ -12,7 +12,8 @@ import { chime, invalidateAll, sortTasks, todayISO, prettyDate } from '@/lib/ops
 import { EmptyState, ErrorPanel, InlineError, ListSkeleton, LogoMark } from '@/components/kit';
 import { TaskCard } from '@/components/task-card';
 import { CleaningReminder } from '@/components/task-ops';
-import { RequestBagDialog } from '@/components/request-bag';
+import { RequestBagDialog, RangeOnlyDialog } from '@/components/request-bag';
+import { ImportFlow } from '@/pages/tee-sheet';
 import { useWorkspace, isSupervisor } from '@/hooks/use-workspace';
 
 const STICK_MS = 60_000;
@@ -53,7 +54,7 @@ export default function KioskPage() {
   const shift = useManageShift();
   const date = todayISO();
   const board = useGetBoard({ date }, { query: { queryKey: getGetBoardQueryKey({ date }), refetchInterval: 5000 } });
-  const [tab, setTab] = useState<'pull' | 'clean'>('pull');
+  const [tab, setTab] = useState<'pull' | 'clean' | 'tee'>('pull');
   const [q, setQ] = useState('');
   const [selAt, setSelAt] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
@@ -97,7 +98,7 @@ export default function KioskPage() {
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
     return sortTasks(tasks ?? [])
-      .filter((t) => (tab === 'pull' ? ['to_pull', 'pulled', 'staged'].includes(t.status) : ['returned', 'cleaned'].includes(t.status)))
+      .filter((t) => (tab === 'pull' ? ['to_pull', 'pulled', 'staged', 'on_course'].includes(t.status) : ['returned', 'cleaned'].includes(t.status)))
       .filter((t) => !s || `${t.name} ${t.slot}`.toLowerCase().includes(s));
   }, [tasks, tab, q]);
 
@@ -178,10 +179,10 @@ export default function KioskPage() {
           </button>
         )}
         <div className="flex flex-col gap-3 md:flex-row">
-          <div className="grid flex-1 grid-cols-2 gap-2">
-            {(['pull', 'clean'] as const).map((t) => (
+          <div className="grid flex-1 grid-cols-3 gap-2">
+            {(['pull', 'clean', 'tee'] as const).map((t) => (
               <button key={t} type="button" onClick={() => setTab(t)} className={cn('min-h-16 rounded-2xl border-2 font-display text-xl font-bold', tab === t ? 'border-primary bg-primary text-primary-foreground' : 'bg-card')} data-testid={`kiosk-tab-${t}`}>
-                {t === 'pull' ? 'Pull & stage' : 'Clean & rack'}
+                {t === 'pull' ? 'Pull & stage' : t === 'clean' ? 'Clean & rack' : 'Tee sheet'}
               </button>
             ))}
           </div>
@@ -189,11 +190,17 @@ export default function KioskPage() {
             <Search className="absolute left-4 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground" />
             <Input className="h-16 pl-12 text-lg" placeholder="Name or slot" value={q} onChange={(e) => setQ(e.target.value)} data-testid="input-kiosk-search" />
           </div>
+          <RangeOnlyDialog date={date} trigger={<Button size="lg" variant="secondary" className="h-16" data-testid="button-kiosk-range">Range only</Button>} />
           <RequestBagDialog date={date} trigger={<Button size="lg" className="h-16 bg-accent border-accent" data-testid="button-kiosk-request">Request bag</Button>} />
         </div>
         {tab === 'clean' && <CleaningReminder />}
         {!selected && !w.demo && <div className="rounded-2xl border-2 border-dashed p-4 text-center font-semibold text-muted-foreground">Tap your tile above before updating bags.</div>}
-        {board.isLoading ? <ListSkeleton /> : board.isError ? <ErrorPanel error={board.error} onRetry={() => board.refetch()} /> : list.length === 0 ? (
+        {tab === 'tee' ? (
+          <div data-testid="kiosk-tee-sheet">
+            <p className="mb-3 text-sm font-semibold text-muted-foreground">Upload today's tee sheet as a standard CSV. Your name is recorded on the version.</p>
+            <ImportFlow date={date} csvOnly onDone={() => { setTab('pull'); toast({ title: 'Tee sheet updated' }); }} />
+          </div>
+        ) : board.isLoading ? <ListSkeleton /> : board.isError ? <ErrorPanel error={board.error} onRetry={() => board.refetch()} /> : list.length === 0 ? (
           <EmptyState icon={<Tablet className="h-8 w-8" />} title={tab === 'pull' ? 'Nothing to pull' : 'Nothing to clean'} body="New tee times and returns appear here automatically." />
         ) : (
           <div className="space-y-3">{list.map((t, i) => <TaskCard key={t.id} task={t} index={i} big />)}</div>

@@ -13,7 +13,9 @@ export const BagStatus = {
   to_pull: 'to_pull',
   pulled: 'pulled',
   staged: 'staged',
+  on_course: 'on_course',
   returned: 'returned',
   cleaned: 'cleaned',
   racked: 'racked',
+  taken_home: 'taken_home',
 } as const;

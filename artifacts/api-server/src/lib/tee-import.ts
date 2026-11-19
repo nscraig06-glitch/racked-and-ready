@@ -104,7 +104,7 @@ export function preview(state: State, input: Input): Preview {
 }
 export function taskForBag(ctx: Context, bagId: string, date: string, time: string, source: Task["source"]): Task {
   const bag = ctx.state.bags.find(b => b.id === bagId && b.active);
-  assert(bag, "Active bag not found.", 404);
+  assert(bag && !bag.takenHome, "Bag is inactive or taken home. Check it in first.", 409);
   return {
     id: uid(), bagId, name: bag.name, memberNumber: bag.memberNumber, slot: bag.slot,
     description: bag.description, date, teeTime: time, status: "to_pull", source, location: "",
@@ -114,24 +114,34 @@ export function taskForBag(ctx: Context, bagId: string, date: string, time: stri
 export function commit(ctx: Context, input: Input) {
   const result = preview(ctx.state, input);
   assert(!result.errors, "Fix or skip invalid rows and confirm ambiguous matches before importing.");
-  assert(result.rows.some(r => !r.skip), "The tee sheet has no rows to import.");
+  assert(result.rows.some(r => !r.skip) || result.removed.length, "The tee sheet has no rows to import.");
   const state = ctx.state;
   for (const removed of result.removed) {
     for (const task of state.tasks.filter(t => t.bagId === removed.bagId && t.date === input.date && t.source === "tee_sheet")) {
-      if (task.status === "to_pull") state.tasks = state.tasks.filter(t => t.id !== task.id);
-      else if (task.status === "pulled" || task.status === "staged") {
+      task.cancelled = true;
+      task.changedAt = now();
+      task.oldTeeTime = task.teeTime;
+      if (task.status === "pulled" || task.status === "staged") {
         task.flags = [...new Set([...task.flags, "return_to_rack"])];
       }
     }
   }
   for (const row of result.rows.filter(r => r.bagId && !r.skip)) {
-    let task = state.tasks.find(t => t.bagId === row.bagId && t.date === input.date);
+    if (state.bags.find(b => b.id === row.bagId)?.takenHome) continue;
+    let task = state.tasks.filter(t => t.bagId === row.bagId && t.date === input.date && t.status !== "taken_home")
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
     if (!task) {
       task = taskForBag(ctx, row.bagId, input.date, row.teeTime, "tee_sheet");
       task.flags = ["new"];
+      task.changedAt = now();
       state.tasks.push(task);
     } else {
-      if (task.teeTime !== row.teeTime) task.flags = [...new Set([...task.flags, "time_changed"])];
+      if (task.teeTime !== row.teeTime || task.cancelled) {
+        task.oldTeeTime = task.teeTime;
+        task.changedAt = now();
+        task.flags = [...new Set([...task.flags, "time_changed"])];
+      }
+      task.cancelled = false;
       task.teeTime = row.teeTime;
       task.flags = task.flags.filter(f => f !== "return_to_rack");
     }
