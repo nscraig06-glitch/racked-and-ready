@@ -33,7 +33,7 @@ export function DemoBanner() {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[hsl(46_80%_45%/0.5)] bg-[hsl(46_95%_58%)] px-4 py-2.5 text-primary md:px-8" data-testid="banner-demo">
       <p className="text-sm font-semibold md:text-base">
-        <span className="mr-2 rounded-md bg-primary px-2 py-0.5 text-xs font-bold uppercase tracking-widest text-[hsl(46_95%_58%)]">Demo</span>
+        <span className="mr-2 rounded-md bg-primary px-2 py-0.5 text-xs font-bold uppercase tracking-widest text-primary-foreground">Demo</span>
         Sample backshop with fictional members. Changes here never touch a real club.
       </p>
       <div className="flex gap-2">

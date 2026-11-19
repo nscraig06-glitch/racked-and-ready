@@ -79,6 +79,7 @@ export function workspace(ctx: Context) {
         ...(ctx.actor?.role === "admin" && !ctx.session.kiosk ? { email } : {}) })),
     selectedStaffId: ctx.session.kiosk && Date.now() - ctx.session.selectedAt > 60000 ? "" : ctx.session.selectedStaffId,
     kiosk: ctx.session.kiosk, pinEveryAction: s.pinEveryAction, columnMapping: s.columnMapping,
+    ...(s.appearance ? { appearance: s.appearance } : {}),
   };
 }
 

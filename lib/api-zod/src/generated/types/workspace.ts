@@ -5,6 +5,7 @@
  * Racked & Ready bag room operations
  * OpenAPI spec version: 1.0.0
  */
+import type { AppearanceInput } from './appearanceInput';
 import type { Role } from './role';
 import type { Staff } from './staff';
 import type { WorkspaceColumnMapping } from './workspaceColumnMapping';
@@ -21,4 +22,5 @@ export interface Workspace {
   kiosk: boolean;
   pinEveryAction: boolean;
   columnMapping: WorkspaceColumnMapping;
+  appearance?: AppearanceInput;
 }

@@ -7,6 +7,7 @@
  */
 
 export * from './activity';
+export * from './appearanceInput';
 export * from './bag';
 export * from './bagCheckInInput';
 export * from './bagInput';

@@ -134,7 +134,8 @@
 
   --accent: 9 78% 52%;
 
-  --accent-foreground: 42 45% 97%;
+  --accent-foreground: 0 0% 0%;
+  --accent-ink: 222 38% 15%;
 
   --destructive: 2 70% 45%;
 
@@ -284,7 +285,8 @@
 
   --accent: 9 78% 52%;
 
-  --accent-foreground: 42 45% 97%;
+  --accent-foreground: 0 0% 0%;
+  --accent-ink: 222 38% 15%;
 
   --destructive: 2 70% 45%;
 
@@ -352,6 +354,8 @@
  * need to be distinguished from eachother visually.
  */
 @layer utilities {
+  :root .text-primary { color: hsl(var(--primary-ink, var(--primary))); }
+  :root .text-accent { color: hsl(var(--accent-ink, var(--accent))); }
   /* Hide ugly search cancel button in Chrome until we can style it properly */
   input[type='search']::-webkit-search-cancel-button {
     @apply hidden;

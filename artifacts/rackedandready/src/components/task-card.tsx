@@ -55,9 +55,9 @@ export function TaskCard({
       className={cn(
         'rise group relative flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-3 transition-colors md:flex-nowrap md:gap-4 md:p-4',
         selected && 'border-primary bg-[hsl(46_95%_58%/0.12)] ring-2 ring-primary/30',
-        urgent && 'border-2 border-accent shadow-[0_0_0_4px_hsl(9_78%_52%/0.12)]',
+        urgent && 'border-2 border-accent shadow-[0_0_0_4px_hsl(var(--accent)/0.12)]',
         recent && !urgent && 'border-2 border-[hsl(46_90%_45%)] bg-[hsl(46_95%_58%/0.1)] shadow-[0_0_0_4px_hsl(46_95%_58%/0.18)]',
-        cancelled && 'border-2 border-dashed border-accent/60 bg-accent/[0.04]',
+        cancelled && 'border-2 border-dashed border-destructive/60 bg-destructive/[0.04]',
         (task.status === 'racked' || task.status === 'taken_home' || (cancelled && task.status === 'to_pull')) && 'opacity-60',
         big && 'p-4 md:p-5',
       )}
@@ -134,7 +134,7 @@ export function TaskCard({
         )}
         {next.primary ? (
           <Button
-            className={cn('min-w-[7.5rem] flex-1 md:flex-none', next.primary === 'racked' && 'bg-[hsl(172_45%_32%)] border-[hsl(172_45%_28%)]', urgent && 'bg-accent border-accent')}
+            className={cn('min-w-[7.5rem] flex-1 md:flex-none', next.primary === 'racked' && 'bg-[hsl(172_45%_32%)] border-[hsl(172_45%_28%)] text-white', urgent && 'bg-accent border-accent text-accent-foreground')}
             disabled={ops.pending}
             onClick={() => ops.setStatus([task], next.primary!)}
             data-testid={`button-advance-${task.id}`}

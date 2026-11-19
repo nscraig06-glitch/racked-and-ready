@@ -21,6 +21,8 @@ import { AppShell } from '@/components/app-shell';
 import { TaskOpsProvider } from '@/components/task-ops';
 import { ErrorPanel, LogoMark } from '@/components/kit';
 import { useWorkspace } from '@/hooks/use-workspace';
+import { applyTheme } from '@/lib/theme';
+import { useClubTheme } from '@/hooks/use-club-theme';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
 
@@ -117,6 +119,7 @@ function ClerkQueryClientCacheInvalidator() {
     const unsubscribe = addListener(({ user }) => {
       const userId = user?.id ?? null;
       if (prevUserIdRef.current !== undefined && prevUserIdRef.current !== userId) {
+        applyTheme(null);
         qc.clear();
       }
       prevUserIdRef.current = userId;
@@ -139,6 +142,8 @@ function Splash() {
 /** Waits for GET /workspace so the session cookie exists before any dependent query runs. */
 function WorkspaceGate({ children }: { children: ReactNode }) {
   const ws = useWorkspace();
+  const ap = !ws.isError ? ws.data?.appearance : undefined;
+  useClubTheme(ap?.primaryColor, ap?.accentColor);
   if (ws.isLoading) return <Splash />;
   if (ws.isError && (ws.error as { status?: number })?.status === 403) return <NoAccess />;
   if (ws.isError || !ws.data)

@@ -5,6 +5,13 @@
  * Racked & Ready bag room operations
  * OpenAPI spec version: 1.0.0
  */
+export interface AppearanceInput {
+  /** @pattern ^#[0-9a-fA-F]{6}$ */
+  primaryColor: string;
+  /** @pattern ^#[0-9a-fA-F]{6}$ */
+  accentColor: string;
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -61,6 +68,7 @@ export interface Workspace {
   kiosk: boolean;
   pinEveryAction: boolean;
   columnMapping: WorkspaceColumnMapping;
+  appearance?: AppearanceInput;
 }
 
 export interface WorkspaceInput {

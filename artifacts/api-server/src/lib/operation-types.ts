@@ -17,6 +17,7 @@ export type Version = z.infer<typeof V.GetImportsResponse>[number] & {
   rows: Preview["rows"];
 };
 export type State = {
+  appearance?: { primaryColor: string; accentColor: string };
   clubName: string;
   accessHash: string;
   cleaningStandard: string;

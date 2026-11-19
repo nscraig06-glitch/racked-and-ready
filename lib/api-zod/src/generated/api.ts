@@ -13,6 +13,10 @@ export const HealthCheckResponse = zod.object({
 })
 
 
+export const getWorkspaceResponseAppearancePrimaryColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getWorkspaceResponseAppearanceAccentColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+
+
 export const GetWorkspaceResponse = zod.object({
   "clubName": zod.string(),
   "cleaningStandard": zod.string(),
@@ -32,7 +36,11 @@ export const GetWorkspaceResponse = zod.object({
   "selectedStaffId": zod.string(),
   "kiosk": zod.boolean(),
   "pinEveryAction": zod.boolean(),
-  "columnMapping": zod.record(zod.string(), zod.string())
+  "columnMapping": zod.record(zod.string(), zod.string()),
+  "appearance": zod.object({
+  "primaryColor": zod.string().regex(getWorkspaceResponseAppearancePrimaryColorRegExp),
+  "accentColor": zod.string().regex(getWorkspaceResponseAppearanceAccentColorRegExp)
+}).optional()
 })
 
 
@@ -49,6 +57,10 @@ export const CreateWorkspaceBody = zod.object({
   "accessCode": zod.string().min(createWorkspaceBodyAccessCodeMin),
   "pin": zod.string().regex(createWorkspaceBodyPinRegExp)
 })
+
+export const createWorkspaceResponseAppearancePrimaryColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const createWorkspaceResponseAppearanceAccentColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+
 
 export const CreateWorkspaceResponse = zod.object({
   "clubName": zod.string(),
@@ -69,7 +81,11 @@ export const CreateWorkspaceResponse = zod.object({
   "selectedStaffId": zod.string(),
   "kiosk": zod.boolean(),
   "pinEveryAction": zod.boolean(),
-  "columnMapping": zod.record(zod.string(), zod.string())
+  "columnMapping": zod.record(zod.string(), zod.string()),
+  "appearance": zod.object({
+  "primaryColor": zod.string().regex(createWorkspaceResponseAppearancePrimaryColorRegExp),
+  "accentColor": zod.string().regex(createWorkspaceResponseAppearanceAccentColorRegExp)
+}).optional()
 })
 
 
@@ -431,6 +447,10 @@ export const ManageShiftBody = zod.object({
   "accessCode": zod.string().optional()
 })
 
+export const manageShiftResponseAppearancePrimaryColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const manageShiftResponseAppearanceAccentColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+
+
 export const ManageShiftResponse = zod.object({
   "clubName": zod.string(),
   "cleaningStandard": zod.string(),
@@ -450,7 +470,26 @@ export const ManageShiftResponse = zod.object({
   "selectedStaffId": zod.string(),
   "kiosk": zod.boolean(),
   "pinEveryAction": zod.boolean(),
-  "columnMapping": zod.record(zod.string(), zod.string())
+  "columnMapping": zod.record(zod.string(), zod.string()),
+  "appearance": zod.object({
+  "primaryColor": zod.string().regex(manageShiftResponseAppearancePrimaryColorRegExp),
+  "accentColor": zod.string().regex(manageShiftResponseAppearanceAccentColorRegExp)
+}).optional()
+})
+
+
+export const saveAppearanceBodyPrimaryColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const saveAppearanceBodyAccentColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+
+
+export const SaveAppearanceBody = zod.object({
+  "primaryColor": zod.string().regex(saveAppearanceBodyPrimaryColorRegExp),
+  "accentColor": zod.string().regex(saveAppearanceBodyAccentColorRegExp)
+})
+
+export const SaveAppearanceResponse = zod.object({
+  "ok": zod.boolean(),
+  "message": zod.string()
 })
 
 

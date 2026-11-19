@@ -191,7 +191,7 @@ export default function KioskPage() {
             <Input className="h-16 pl-12 text-lg" placeholder="Name or slot" value={q} onChange={(e) => setQ(e.target.value)} data-testid="input-kiosk-search" />
           </div>
           <RangeOnlyDialog date={date} trigger={<Button size="lg" variant="secondary" className="h-16" data-testid="button-kiosk-range">Range only</Button>} />
-          <RequestBagDialog date={date} trigger={<Button size="lg" className="h-16 bg-accent border-accent" data-testid="button-kiosk-request">Request bag</Button>} />
+          <RequestBagDialog date={date} trigger={<Button size="lg" className="h-16 bg-accent border-accent text-accent-foreground" data-testid="button-kiosk-request">Request bag</Button>} />
         </div>
         {tab === 'clean' && <CleaningReminder />}
         {!selected && !w.demo && <div className="rounded-2xl border-2 border-dashed p-4 text-center font-semibold text-muted-foreground">Tap your tile above before updating bags.</div>}

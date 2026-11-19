@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 import { fmtStamp, invalidateAll } from '@/lib/ops';
 import { ErrorPanel, InlineError, ListSkeleton, PageHeader } from '@/components/kit';
 import { useWorkspace, isSupervisor } from '@/hooks/use-workspace';
+import { AppearanceSettings } from '@/components/appearance-settings';
 
 export default function SettingsPage() {
   const ws = useWorkspace();
@@ -40,7 +41,8 @@ export default function SettingsPage() {
   if (ws.isLoading) return <ListSkeleton rows={4} />;
   if (ws.isError || !ws.data) return <ErrorPanel error={ws.error} onRetry={() => ws.refetch()} />;
   const w = ws.data;
-  const canEdit = w.demo || isSupervisor(w.role);
+  const canEdit = w.role === 'admin' && !w.kiosk;
+  const canBrand = isSupervisor(w.role) && !w.kiosk;
 
   const saveClub = () =>
     settings.mutate({ data: { clubName: club.trim(), cleaningStandard: standard.trim(), pinEveryAction: pinEvery, accessCode: code.trim() || undefined } }, {
@@ -52,7 +54,7 @@ export default function SettingsPage() {
     <div className="mx-auto max-w-5xl space-y-6">
       <PageHeader kicker={w.clubName} title="Settings">
         <Button
-          className="bg-accent border-accent"
+          className="bg-accent border-accent text-accent-foreground"
           disabled={shift.isPending}
           onClick={() => shift.mutate({ data: { action: 'kiosk_on' } }, { onSuccess: () => nav('/kiosk'), onError: (e) => toast({ title: 'Kiosk failed', description: (e as Error).message, variant: 'destructive' }), onSettled: () => invalidateAll(qc) })}
           data-testid="button-kiosk-on"
@@ -60,7 +62,7 @@ export default function SettingsPage() {
           <Tablet /> Start kiosk on this device
         </Button>
       </PageHeader>
-      {!canEdit && <div className="flex items-center gap-2 rounded-2xl bg-secondary p-4 font-semibold"><ShieldCheck className="h-5 w-5" /> Supervisor or admin access is needed to change settings.</div>}
+      {!canEdit && <div className="flex items-center gap-2 rounded-2xl bg-secondary p-4 font-semibold"><ShieldCheck className="h-5 w-5" /> Admin access is needed to change club settings and staff.</div>}
 
       <section className="rise grid gap-4 rounded-3xl border bg-card p-5 md:grid-cols-2">
         <h2 className="font-display text-2xl font-bold md:col-span-2">Club</h2>
@@ -71,6 +73,8 @@ export default function SettingsPage() {
         <div className="md:col-span-2"><InlineError error={settings.error} /></div>
         <Button className="md:w-fit" disabled={!canEdit || settings.isPending || (!!code && code.trim().length < 6)} onClick={saveClub} data-testid="button-save-settings">{settings.isPending ? 'Saving...' : 'Save club settings'}</Button>
       </section>
+
+      <AppearanceSettings appearance={w.appearance} canEdit={canBrand} />
 
       <section className="rise rounded-3xl border bg-card p-5">
         <div className="mb-4 flex items-center justify-between">

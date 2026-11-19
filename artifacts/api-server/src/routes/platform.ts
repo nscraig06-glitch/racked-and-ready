@@ -3,9 +3,18 @@ import * as V from "@workspace/api-zod";
 import { endpoint, success } from "./operation-helpers";
 import { actor, admin, assert, checkSecret, hashSecret, log, supervisor, verifyPin, workspace } from "../lib/operation-store";
 import { now, uid } from "../lib/operation-seed";
-import type { Staff } from "../lib/operation-types";
+import type { Context, Staff } from "../lib/operation-types";
+import type { z } from "zod";
 
 const router = Router();
+export function saveAppearance(ctx: Context, input: z.infer<typeof V.SaveAppearanceBody>) {
+  supervisor(ctx);
+  const colors = V.SaveAppearanceBody.parse(input);
+  ctx.state.appearance = { primaryColor: colors.primaryColor.toUpperCase(), accentColor: colors.accentColor.toUpperCase() };
+  log(ctx, "Club appearance updated", `Primary ${ctx.state.appearance.primaryColor} · Accent ${ctx.state.appearance.accentColor}`);
+  return success("Club appearance saved.");
+}
+router.post("/appearance", endpoint(V.SaveAppearanceBody, V.SaveAppearanceResponse, saveAppearance));
 router.get("/workspace", endpoint(null, V.GetWorkspaceResponse, ctx => workspace(ctx)));
 router.post("/workspace", endpoint(V.CreateWorkspaceBody, V.CreateWorkspaceResponse, (ctx, input) => {
   assert(ctx.clerkId && !ctx.demo, "Sign in to create your club workspace.", 401);

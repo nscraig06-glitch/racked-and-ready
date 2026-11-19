@@ -226,6 +226,20 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Workspace" }
+  /appearance:
+    post:
+      operationId: saveAppearance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AppearanceInput" }
+      responses:
+        "200":
+          description: Appearance saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Success" }
   /settings:
     post:
       operationId: saveSettings
@@ -242,6 +256,12 @@ paths:
               schema: { $ref: "#/components/schemas/Success" }
 components:
   schemas:
+    AppearanceInput:
+      type: object
+      required: [primaryColor, accentColor]
+      properties:
+        primaryColor: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
+        accentColor: { type: string, pattern: '^#[0-9a-fA-F]{6}$' }
     HealthStatus:
       type: object
       required: [status]
@@ -285,6 +305,7 @@ components:
         kiosk: { type: boolean }
         pinEveryAction: { type: boolean }
         columnMapping: { type: object, additionalProperties: { type: string } }
+        appearance: { $ref: "#/components/schemas/AppearanceInput" }
     WorkspaceInput:
       type: object
       required: [clubName, name, accessCode, pin]
