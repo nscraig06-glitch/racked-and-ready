@@ -8,6 +8,595 @@
 import * as zod from 'zod';
 
 
+export const GetAnalyticsSeriesQueryParams = zod.object({
+  "from": zod.coerce.string().optional(),
+  "to": zod.coerce.string().optional(),
+  "category": zod.coerce.string().optional(),
+  "staffId": zod.coerce.string().optional()
+})
+
+export const GetAnalyticsSeriesResponse = zod.object({
+  "from": zod.string(),
+  "to": zod.string(),
+  "generatedAt": zod.string(),
+  "coverage": zod.string(),
+  "collectionSince": zod.string(),
+  "complete": zod.boolean(),
+  "metrics": zod.array(zod.object({
+  "key": zod.string(),
+  "label": zod.string(),
+  "value": zod.number().nullable(),
+  "previous": zod.number().nullish(),
+  "unit": zod.string(),
+  "definition": zod.string(),
+  "note": zod.string()
+})),
+  "timeline": zod.array(zod.object({
+  "label": zod.string(),
+  "pulled": zod.number().int().nullable(),
+  "staged": zod.number().int().nullable(),
+  "returned": zod.number().int().nullable(),
+  "cleaned": zod.number().int().nullable(),
+  "racked": zod.number().int().nullable(),
+  "compliant": zod.number().int().nullable(),
+  "overrides": zod.number().int().nullable(),
+  "unverified": zod.number().int().nullable(),
+  "misplaced": zod.number().int(),
+  "complaints": zod.number().int(),
+  "openIncidents": zod.number().int().nullable(),
+  "added": zod.number().int(),
+  "moved": zod.number().int(),
+  "cancelled": zod.number().int(),
+  "demand": zod.number().int()
+})),
+  "workload": zod.array(zod.object({
+  "label": zod.string(),
+  "pulled": zod.number().int().nullable(),
+  "staged": zod.number().int().nullable(),
+  "returned": zod.number().int().nullable(),
+  "cleaned": zod.number().int().nullable(),
+  "racked": zod.number().int().nullable(),
+  "compliant": zod.number().int().nullable(),
+  "overrides": zod.number().int().nullable(),
+  "unverified": zod.number().int().nullable(),
+  "misplaced": zod.number().int(),
+  "complaints": zod.number().int(),
+  "openIncidents": zod.number().int().nullable(),
+  "added": zod.number().int(),
+  "moved": zod.number().int(),
+  "cancelled": zod.number().int(),
+  "demand": zod.number().int()
+})),
+  "insights": zod.array(zod.string()),
+  "staff": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string()
+}))
+})
+
+
+export const GetAnalyticsInsightsQueryParams = zod.object({
+  "from": zod.coerce.string().optional(),
+  "to": zod.coerce.string().optional(),
+  "category": zod.coerce.string().optional(),
+  "staffId": zod.coerce.string().optional()
+})
+
+export const GetAnalyticsInsightsResponse = zod.object({
+  "from": zod.string(),
+  "to": zod.string(),
+  "generatedAt": zod.string(),
+  "coverage": zod.string(),
+  "collectionSince": zod.string(),
+  "complete": zod.boolean(),
+  "metrics": zod.array(zod.object({
+  "key": zod.string(),
+  "label": zod.string(),
+  "value": zod.number().nullable(),
+  "previous": zod.number().nullish(),
+  "unit": zod.string(),
+  "definition": zod.string(),
+  "note": zod.string()
+})),
+  "timeline": zod.array(zod.object({
+  "label": zod.string(),
+  "pulled": zod.number().int().nullable(),
+  "staged": zod.number().int().nullable(),
+  "returned": zod.number().int().nullable(),
+  "cleaned": zod.number().int().nullable(),
+  "racked": zod.number().int().nullable(),
+  "compliant": zod.number().int().nullable(),
+  "overrides": zod.number().int().nullable(),
+  "unverified": zod.number().int().nullable(),
+  "misplaced": zod.number().int(),
+  "complaints": zod.number().int(),
+  "openIncidents": zod.number().int().nullable(),
+  "added": zod.number().int(),
+  "moved": zod.number().int(),
+  "cancelled": zod.number().int(),
+  "demand": zod.number().int()
+})),
+  "workload": zod.array(zod.object({
+  "label": zod.string(),
+  "pulled": zod.number().int().nullable(),
+  "staged": zod.number().int().nullable(),
+  "returned": zod.number().int().nullable(),
+  "cleaned": zod.number().int().nullable(),
+  "racked": zod.number().int().nullable(),
+  "compliant": zod.number().int().nullable(),
+  "overrides": zod.number().int().nullable(),
+  "unverified": zod.number().int().nullable(),
+  "misplaced": zod.number().int(),
+  "complaints": zod.number().int(),
+  "openIncidents": zod.number().int().nullable(),
+  "added": zod.number().int(),
+  "moved": zod.number().int(),
+  "cancelled": zod.number().int(),
+  "demand": zod.number().int()
+})),
+  "insights": zod.array(zod.string()),
+  "staff": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string()
+}))
+})
+
+
+export const ExportAnalyticsQueryParams = zod.object({
+  "from": zod.coerce.string().optional(),
+  "to": zod.coerce.string().optional(),
+  "category": zod.coerce.string().optional(),
+  "staffId": zod.coerce.string().optional()
+})
+
+export const ExportAnalyticsResponse = zod.unknown()
+
+
+export const GetAnalyticsQueryParams = zod.object({
+  "from": zod.coerce.string().optional(),
+  "to": zod.coerce.string().optional(),
+  "category": zod.coerce.string().optional(),
+  "staffId": zod.coerce.string().optional()
+})
+
+export const GetAnalyticsResponse = zod.object({
+  "from": zod.string(),
+  "to": zod.string(),
+  "generatedAt": zod.string(),
+  "coverage": zod.string(),
+  "collectionSince": zod.string(),
+  "complete": zod.boolean(),
+  "metrics": zod.array(zod.object({
+  "key": zod.string(),
+  "label": zod.string(),
+  "value": zod.number().nullable(),
+  "previous": zod.number().nullish(),
+  "unit": zod.string(),
+  "definition": zod.string(),
+  "note": zod.string()
+})),
+  "timeline": zod.array(zod.object({
+  "label": zod.string(),
+  "pulled": zod.number().int().nullable(),
+  "staged": zod.number().int().nullable(),
+  "returned": zod.number().int().nullable(),
+  "cleaned": zod.number().int().nullable(),
+  "racked": zod.number().int().nullable(),
+  "compliant": zod.number().int().nullable(),
+  "overrides": zod.number().int().nullable(),
+  "unverified": zod.number().int().nullable(),
+  "misplaced": zod.number().int(),
+  "complaints": zod.number().int(),
+  "openIncidents": zod.number().int().nullable(),
+  "added": zod.number().int(),
+  "moved": zod.number().int(),
+  "cancelled": zod.number().int(),
+  "demand": zod.number().int()
+})),
+  "workload": zod.array(zod.object({
+  "label": zod.string(),
+  "pulled": zod.number().int().nullable(),
+  "staged": zod.number().int().nullable(),
+  "returned": zod.number().int().nullable(),
+  "cleaned": zod.number().int().nullable(),
+  "racked": zod.number().int().nullable(),
+  "compliant": zod.number().int().nullable(),
+  "overrides": zod.number().int().nullable(),
+  "unverified": zod.number().int().nullable(),
+  "misplaced": zod.number().int(),
+  "complaints": zod.number().int(),
+  "openIncidents": zod.number().int().nullable(),
+  "added": zod.number().int(),
+  "moved": zod.number().int(),
+  "cancelled": zod.number().int(),
+  "demand": zod.number().int()
+})),
+  "insights": zod.array(zod.string()),
+  "staff": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string()
+}))
+})
+
+
+export const GetOperationalAlertsResponse = zod.object({
+  "active": zod.array(zod.object({
+  "id": zod.string(),
+  "category": zod.string(),
+  "priority": zod.enum(['critical', 'high', 'medium', 'informational']),
+  "title": zod.string(),
+  "explanation": zod.string(),
+  "bagId": zod.string(),
+  "name": zod.string(),
+  "slot": zod.string(),
+  "eventAt": zod.string(),
+  "action": zod.string(),
+  "href": zod.string(),
+  "mapHref": zod.string(),
+  "acknowledged": zod.boolean(),
+  "resolvedAt": zod.string()
+})),
+  "resolved": zod.array(zod.object({
+  "id": zod.string(),
+  "category": zod.string(),
+  "priority": zod.enum(['critical', 'high', 'medium', 'informational']),
+  "title": zod.string(),
+  "explanation": zod.string(),
+  "bagId": zod.string(),
+  "name": zod.string(),
+  "slot": zod.string(),
+  "eventAt": zod.string(),
+  "action": zod.string(),
+  "href": zod.string(),
+  "mapHref": zod.string(),
+  "acknowledged": zod.boolean(),
+  "resolvedAt": zod.string()
+})),
+  "generatedAt": zod.string(),
+  "warningMinutes": zod.number().int(),
+  "rules": zod.array(zod.string())
+})
+
+
+export const GenerateBriefingResponse = zod.object({
+  "answer": zod.string(),
+  "facts": zod.array(zod.string()),
+  "actions": zod.array(zod.object({
+  "label": zod.string(),
+  "href": zod.string()
+})),
+  "mode": zod.enum(['rules']),
+  "generatedAt": zod.string(),
+  "coverage": zod.string()
+})
+
+
+export const askRackedBodyQuestionMax = 500;
+
+
+
+export const AskRackedBody = zod.object({
+  "question": zod.string().min(1).max(askRackedBodyQuestionMax)
+})
+
+export const AskRackedResponse = zod.object({
+  "answer": zod.string(),
+  "facts": zod.array(zod.string()),
+  "actions": zod.array(zod.object({
+  "label": zod.string(),
+  "href": zod.string()
+})),
+  "mode": zod.enum(['rules']),
+  "generatedAt": zod.string(),
+  "coverage": zod.string()
+})
+
+
+export const acknowledgeAlertBodyIdMax = 200;
+
+
+
+export const AcknowledgeAlertBody = zod.object({
+  "id": zod.string().max(acknowledgeAlertBodyIdMax)
+})
+
+export const AcknowledgeAlertResponse = zod.object({
+  "ok": zod.boolean(),
+  "message": zod.string()
+})
+
+
+export const saveIntelligencePreferencesBodyWarningMinutesMin = 5;
+export const saveIntelligencePreferencesBodyWarningMinutesMax = 120;
+
+
+
+export const SaveIntelligencePreferencesBody = zod.object({
+  "warningMinutes": zod.number().int().min(saveIntelligencePreferencesBodyWarningMinutesMin).max(saveIntelligencePreferencesBodyWarningMinutesMax)
+})
+
+export const SaveIntelligencePreferencesResponse = zod.object({
+  "ok": zod.boolean(),
+  "message": zod.string()
+})
+
+
+export const getBagRoomResponsePublishedAreasItemIdMax = 60;
+
+export const getBagRoomResponsePublishedAreasItemNameMax = 80;
+
+export const getBagRoomResponsePublishedAreasMax = 30;
+
+export const getBagRoomResponsePublishedRacksItemIdMax = 60;
+
+export const getBagRoomResponsePublishedRacksItemNameMax = 80;
+
+export const getBagRoomResponsePublishedRacksItemXMin = 0;
+export const getBagRoomResponsePublishedRacksItemXMax = 100;
+
+export const getBagRoomResponsePublishedRacksItemYMin = 0;
+export const getBagRoomResponsePublishedRacksItemYMax = 100;
+
+export const getBagRoomResponsePublishedRacksItemRowsMax = 20;
+
+export const getBagRoomResponsePublishedRacksItemColumnsMax = 25;
+
+export const getBagRoomResponsePublishedRacksItemSlotsItemMax = 40;
+
+export const getBagRoomResponsePublishedRacksItemSlotsMax = 500;
+
+export const getBagRoomResponsePublishedRacksMax = 100;
+
+export const getBagRoomResponseDraftAreasItemIdMax = 60;
+
+export const getBagRoomResponseDraftAreasItemNameMax = 80;
+
+export const getBagRoomResponseDraftAreasMax = 30;
+
+export const getBagRoomResponseDraftRacksItemIdMax = 60;
+
+export const getBagRoomResponseDraftRacksItemNameMax = 80;
+
+export const getBagRoomResponseDraftRacksItemXMin = 0;
+export const getBagRoomResponseDraftRacksItemXMax = 100;
+
+export const getBagRoomResponseDraftRacksItemYMin = 0;
+export const getBagRoomResponseDraftRacksItemYMax = 100;
+
+export const getBagRoomResponseDraftRacksItemRowsMax = 20;
+
+export const getBagRoomResponseDraftRacksItemColumnsMax = 25;
+
+export const getBagRoomResponseDraftRacksItemSlotsItemMax = 40;
+
+export const getBagRoomResponseDraftRacksItemSlotsMax = 500;
+
+export const getBagRoomResponseDraftRacksMax = 100;
+
+
+
+export const GetBagRoomResponse = zod.object({
+  "revision": zod.number().int(),
+  "publishedAt": zod.string(),
+  "published": zod.object({
+  "areas": zod.array(zod.object({
+  "id": zod.string().min(1).max(getBagRoomResponsePublishedAreasItemIdMax),
+  "name": zod.string().min(1).max(getBagRoomResponsePublishedAreasItemNameMax)
+})).max(getBagRoomResponsePublishedAreasMax),
+  "racks": zod.array(zod.object({
+  "id": zod.string().min(1).max(getBagRoomResponsePublishedRacksItemIdMax),
+  "areaId": zod.string(),
+  "name": zod.string().min(1).max(getBagRoomResponsePublishedRacksItemNameMax),
+  "x": zod.number().int().min(getBagRoomResponsePublishedRacksItemXMin).max(getBagRoomResponsePublishedRacksItemXMax),
+  "y": zod.number().int().min(getBagRoomResponsePublishedRacksItemYMin).max(getBagRoomResponsePublishedRacksItemYMax),
+  "rows": zod.number().int().min(1).max(getBagRoomResponsePublishedRacksItemRowsMax),
+  "columns": zod.number().int().min(1).max(getBagRoomResponsePublishedRacksItemColumnsMax),
+  "slots": zod.array(zod.string().min(1).max(getBagRoomResponsePublishedRacksItemSlotsItemMax)).max(getBagRoomResponsePublishedRacksItemSlotsMax)
+})).max(getBagRoomResponsePublishedRacksMax)
+}).optional(),
+  "draft": zod.object({
+  "areas": zod.array(zod.object({
+  "id": zod.string().min(1).max(getBagRoomResponseDraftAreasItemIdMax),
+  "name": zod.string().min(1).max(getBagRoomResponseDraftAreasItemNameMax)
+})).max(getBagRoomResponseDraftAreasMax),
+  "racks": zod.array(zod.object({
+  "id": zod.string().min(1).max(getBagRoomResponseDraftRacksItemIdMax),
+  "areaId": zod.string(),
+  "name": zod.string().min(1).max(getBagRoomResponseDraftRacksItemNameMax),
+  "x": zod.number().int().min(getBagRoomResponseDraftRacksItemXMin).max(getBagRoomResponseDraftRacksItemXMax),
+  "y": zod.number().int().min(getBagRoomResponseDraftRacksItemYMin).max(getBagRoomResponseDraftRacksItemYMax),
+  "rows": zod.number().int().min(1).max(getBagRoomResponseDraftRacksItemRowsMax),
+  "columns": zod.number().int().min(1).max(getBagRoomResponseDraftRacksItemColumnsMax),
+  "slots": zod.array(zod.string().min(1).max(getBagRoomResponseDraftRacksItemSlotsItemMax)).max(getBagRoomResponseDraftRacksItemSlotsMax)
+})).max(getBagRoomResponseDraftRacksMax)
+}).optional(),
+  "configured": zod.boolean(),
+  "slots": zod.array(zod.object({
+  "label": zod.string(),
+  "rackId": zod.string(),
+  "rackName": zod.string(),
+  "areaId": zod.string(),
+  "bagId": zod.string(),
+  "name": zod.string(),
+  "memberNumber": zod.string(),
+  "description": zod.string(),
+  "status": zod.string(),
+  "location": zod.string(),
+  "verifiedLocation": zod.string(),
+  "verifiedAt": zod.string(),
+  "verification": zod.enum(['confirmed', 'unverified', 'unassigned', 'away']),
+  "teeTime": zod.string(),
+  "date": zod.string(),
+  "taskId": zod.string(),
+  "issues": zod.array(zod.object({
+  "id": zod.string(),
+  "type": zod.string(),
+  "assignedSlot": zod.string(),
+  "foundSlot": zod.string(),
+  "href": zod.string()
+})),
+  "recentActivity": zod.array(zod.object({
+  "action": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.string()
+}))
+}))
+})
+
+
+export const saveBagRoomDraftBodyRevisionMin = 0;
+
+export const saveBagRoomDraftBodyLayoutAreasItemIdMax = 60;
+
+export const saveBagRoomDraftBodyLayoutAreasItemNameMax = 80;
+
+export const saveBagRoomDraftBodyLayoutAreasMax = 30;
+
+export const saveBagRoomDraftBodyLayoutRacksItemIdMax = 60;
+
+export const saveBagRoomDraftBodyLayoutRacksItemNameMax = 80;
+
+export const saveBagRoomDraftBodyLayoutRacksItemXMin = 0;
+export const saveBagRoomDraftBodyLayoutRacksItemXMax = 100;
+
+export const saveBagRoomDraftBodyLayoutRacksItemYMin = 0;
+export const saveBagRoomDraftBodyLayoutRacksItemYMax = 100;
+
+export const saveBagRoomDraftBodyLayoutRacksItemRowsMax = 20;
+
+export const saveBagRoomDraftBodyLayoutRacksItemColumnsMax = 25;
+
+export const saveBagRoomDraftBodyLayoutRacksItemSlotsItemMax = 40;
+
+export const saveBagRoomDraftBodyLayoutRacksItemSlotsMax = 500;
+
+export const saveBagRoomDraftBodyLayoutRacksMax = 100;
+
+
+
+export const SaveBagRoomDraftBody = zod.object({
+  "revision": zod.number().int().min(saveBagRoomDraftBodyRevisionMin),
+  "layout": zod.object({
+  "areas": zod.array(zod.object({
+  "id": zod.string().min(1).max(saveBagRoomDraftBodyLayoutAreasItemIdMax),
+  "name": zod.string().min(1).max(saveBagRoomDraftBodyLayoutAreasItemNameMax)
+})).max(saveBagRoomDraftBodyLayoutAreasMax),
+  "racks": zod.array(zod.object({
+  "id": zod.string().min(1).max(saveBagRoomDraftBodyLayoutRacksItemIdMax),
+  "areaId": zod.string(),
+  "name": zod.string().min(1).max(saveBagRoomDraftBodyLayoutRacksItemNameMax),
+  "x": zod.number().int().min(saveBagRoomDraftBodyLayoutRacksItemXMin).max(saveBagRoomDraftBodyLayoutRacksItemXMax),
+  "y": zod.number().int().min(saveBagRoomDraftBodyLayoutRacksItemYMin).max(saveBagRoomDraftBodyLayoutRacksItemYMax),
+  "rows": zod.number().int().min(1).max(saveBagRoomDraftBodyLayoutRacksItemRowsMax),
+  "columns": zod.number().int().min(1).max(saveBagRoomDraftBodyLayoutRacksItemColumnsMax),
+  "slots": zod.array(zod.string().min(1).max(saveBagRoomDraftBodyLayoutRacksItemSlotsItemMax)).max(saveBagRoomDraftBodyLayoutRacksItemSlotsMax)
+})).max(saveBagRoomDraftBodyLayoutRacksMax)
+})
+})
+
+export const SaveBagRoomDraftResponse = zod.object({
+  "ok": zod.boolean(),
+  "message": zod.string()
+})
+
+
+export const publishBagRoomBodyRevisionMin = 0;
+
+
+
+export const PublishBagRoomBody = zod.object({
+  "revision": zod.number().int().min(publishBagRoomBodyRevisionMin)
+})
+
+export const PublishBagRoomResponse = zod.object({
+  "ok": zod.boolean(),
+  "message": zod.string()
+})
+
+
+export const SearchBagRoomQueryParams = zod.object({
+  "q": zod.coerce.string()
+})
+
+export const SearchBagRoomResponseItem = zod.object({
+  "label": zod.string(),
+  "rackId": zod.string(),
+  "rackName": zod.string(),
+  "areaId": zod.string(),
+  "bagId": zod.string(),
+  "name": zod.string(),
+  "memberNumber": zod.string(),
+  "description": zod.string(),
+  "status": zod.string(),
+  "location": zod.string(),
+  "verifiedLocation": zod.string(),
+  "verifiedAt": zod.string(),
+  "verification": zod.enum(['confirmed', 'unverified', 'unassigned', 'away']),
+  "teeTime": zod.string(),
+  "date": zod.string(),
+  "taskId": zod.string(),
+  "issues": zod.array(zod.object({
+  "id": zod.string(),
+  "type": zod.string(),
+  "assignedSlot": zod.string(),
+  "foundSlot": zod.string(),
+  "href": zod.string()
+})),
+  "recentActivity": zod.array(zod.object({
+  "action": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.string()
+}))
+})
+export const SearchBagRoomResponse = zod.array(SearchBagRoomResponseItem)
+
+
+export const GetBagRoomSlotQueryParams = zod.object({
+  "slot": zod.coerce.string()
+})
+
+export const GetBagRoomSlotResponse = zod.object({
+  "label": zod.string(),
+  "rackId": zod.string(),
+  "rackName": zod.string(),
+  "areaId": zod.string(),
+  "bagId": zod.string(),
+  "name": zod.string(),
+  "memberNumber": zod.string(),
+  "description": zod.string(),
+  "status": zod.string(),
+  "location": zod.string(),
+  "verifiedLocation": zod.string(),
+  "verifiedAt": zod.string(),
+  "verification": zod.enum(['confirmed', 'unverified', 'unassigned', 'away']),
+  "teeTime": zod.string(),
+  "date": zod.string(),
+  "taskId": zod.string(),
+  "issues": zod.array(zod.object({
+  "id": zod.string(),
+  "type": zod.string(),
+  "assignedSlot": zod.string(),
+  "foundSlot": zod.string(),
+  "href": zod.string()
+})),
+  "recentActivity": zod.array(zod.object({
+  "action": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.string()
+}))
+})
+
+
+export const ResetOperationsDemoBody = zod.object({
+  "confirmation": zod.enum(['RESET DEMO'])
+})
+
+export const ResetOperationsDemoResponse = zod.object({
+  "ok": zod.boolean(),
+  "message": zod.string()
+})
+
+
 export const HealthCheckResponse = zod.object({
   "status": zod.string()
 })

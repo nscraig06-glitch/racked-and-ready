@@ -6,7 +6,7 @@ import type { z } from "zod";
 import { now, today, uid } from "../lib/operation-seed";
 import { parseTime, taskForBag, validDate } from "../lib/tee-import";
 import type { Context, Report } from "../lib/operation-types";
-import { currentBag, recentChange, stagingLocations } from "../lib/bag-workflow";
+import { currentBag, isTakenHome, recentChange, stagingLocations } from "../lib/bag-workflow";
 
 const router = Router();
 export function makeReport(ctx: Context, input: {
@@ -29,7 +29,7 @@ export function boardFor(ctx: Context, query: unknown) {
   const { date = today() } = V.GetBoardQueryParams.parse(query);
   validDate(date);
   readAccess(ctx);
-  const tasks = ctx.state.tasks.filter(t => t.date === date && t.status !== "taken_home" && !ctx.state.bags.find(b => b.id === t.bagId)?.takenHome).map(task => {
+  const tasks = ctx.state.tasks.filter(t => t.date === date && t.status !== "taken_home" && !ctx.state.bags.some(b => b.id === t.bagId && isTakenHome(b))).map(task => {
     const bag = ctx.state.bags.find(b => b.id === task.bagId);
     return bag ? { ...task, name: bag.name, slot: bag.slot, description: bag.description,
       stagingPreference: bag.stagingPreference || "On Rack", recentChange: recentChange(task) } : task;
@@ -56,7 +56,7 @@ router.get("/bags", endpoint(null, V.GetBagsResponse, ctx => {
 router.post("/bags/check-in", endpoint(V.CheckInBagBody, V.CheckInBagResponse, (ctx, input) => {
   const staff = actor(ctx);
   const bag = ctx.state.bags.find(b => b.id === input.bagId);
-  assert(bag?.active && bag.takenHome, "Only an active, taken-home bag can be checked in.", 409);
+  assert(bag?.active && isTakenHome(bag), "Only an active, taken-home bag can be checked in.", 409);
   bag.takenHome = false;
   bag.currentStatus = "returned";
   bag.currentLocation = "Return area";
@@ -96,7 +96,7 @@ export function changeStatus(ctx: Context, input: z.infer<typeof V.ChangeTaskSta
   });
   for (const task of tasks) {
     const bag = ctx.state.bags.find(b => b.id === task.bagId)!;
-    assert(bag.active && !bag.takenHome, "This bag is inactive or taken home. Check it in first.", 409);
+    assert(bag.active && !isTakenHome(bag), "This bag is inactive or taken home. Check it in first.", 409);
     const current = currentBag(ctx.state, bag);
     assert(task.status !== "taken_home" && current.currentStatus !== "taken_home", "This bag was taken home. Check it in first.", 409);
     const backwardStep = task.status === "staged" && input.status === "pulled"
@@ -179,7 +179,7 @@ router.post("/tasks/request", endpoint(V.RequestBagBody, V.RequestBagResponse, (
   actor(ctx);
   validDate(input.date);
   const bag = ctx.state.bags.find(b => b.id === input.bagId);
-  assert(bag?.active && !bag.takenHome, "Bag is inactive or taken home. Check it in first.");
+  assert(bag?.active && !isTakenHome(bag), "Bag is inactive or taken home. Check it in first.");
   const time = input.rangeOnly ? "" : parseTime(input.neededBy || "");
   assert(input.rangeOnly || time, "Choose a valid needed-by time.");
   let task = ctx.state.tasks.filter(t => t.bagId === input.bagId && t.date === input.date && t.status !== "taken_home")

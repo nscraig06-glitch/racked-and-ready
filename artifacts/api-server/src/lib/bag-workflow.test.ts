@@ -23,6 +23,7 @@ const ctx = { state, demo: true, clerkId: "", actor: state.staff[0], session: {
   namespace: "test", userId: "", kiosk: false, selectedStaffId: state.staff[0].id, selectedAt: Date.now(), expiresAt: Date.now() + 999999,
 } } as Context;
 const originalCount = state.bags.length, date = "2026-11-20";
+const originalImports = state.imports.filter(i => i.date === date).length;
 bag.takenHome = false;
 commit(ctx, { date, source: "csv", rows: [{ playerName: bag.name, teeTime: "12:00", bagId: bag.id }] });
 const created = state.tasks.find(t => t.date === date && t.bagId === bag.id)!;
@@ -31,7 +32,7 @@ assert.equal(created.cancelled, true); assert.ok(created.changedAt);
 bag.takenHome = true;
 commit(ctx, { date, source: "csv", rows: [{ playerName: bag.name, teeTime: "14:00", bagId: bag.id }] });
 assert.equal(created.cancelled, true); assert.equal(bag.takenHome, true);
-assert.equal(state.bags.length, originalCount); assert.equal(state.imports.filter(i => i.date === date).length, 3);
+assert.equal(state.bags.length, originalCount); assert.equal(state.imports.filter(i => i.date === date).length - originalImports, 3);
 // Check-in creates a new return task. Reimports must not reuse the old absent task.
 created.status = "taken_home";
 bag.takenHome = false;

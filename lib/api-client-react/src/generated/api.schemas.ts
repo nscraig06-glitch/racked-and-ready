@@ -5,6 +5,278 @@
  * Racked & Ready bag room operations
  * OpenAPI spec version: 1.0.0
  */
+export type DemoResetInputConfirmation = typeof DemoResetInputConfirmation[keyof typeof DemoResetInputConfirmation];
+
+
+export const DemoResetInputConfirmation = {
+  RESET_DEMO: 'RESET DEMO',
+} as const;
+
+export interface DemoResetInput {
+  confirmation: DemoResetInputConfirmation;
+}
+
+export interface QuestionInput {
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  question: string;
+}
+
+export interface AlertAckInput {
+  /** @maxLength 200 */
+  id: string;
+}
+
+export interface IntelligencePreferences {
+  /**
+     * @minimum 5
+     * @maximum 120
+     */
+  warningMinutes: number;
+}
+
+export interface ActionLink {
+  label: string;
+  href: string;
+}
+
+export type AssistantReplyMode = typeof AssistantReplyMode[keyof typeof AssistantReplyMode];
+
+
+export const AssistantReplyMode = {
+  rules: 'rules',
+} as const;
+
+export interface AssistantReply {
+  answer: string;
+  facts: string[];
+  actions: ActionLink[];
+  mode: AssistantReplyMode;
+  generatedAt: string;
+  coverage: string;
+}
+
+export type OperationalAlertPriority = typeof OperationalAlertPriority[keyof typeof OperationalAlertPriority];
+
+
+export const OperationalAlertPriority = {
+  critical: 'critical',
+  high: 'high',
+  medium: 'medium',
+  informational: 'informational',
+} as const;
+
+export interface OperationalAlert {
+  id: string;
+  category: string;
+  priority: OperationalAlertPriority;
+  title: string;
+  explanation: string;
+  bagId: string;
+  name: string;
+  slot: string;
+  eventAt: string;
+  action: string;
+  href: string;
+  mapHref: string;
+  acknowledged: boolean;
+  resolvedAt: string;
+}
+
+export interface AlertBoard {
+  active: OperationalAlert[];
+  resolved: OperationalAlert[];
+  generatedAt: string;
+  warningMinutes: number;
+  rules: string[];
+}
+
+export interface AnalyticsMetric {
+  key: string;
+  label: string;
+  /** @nullable */
+  value: number | null;
+  /** @nullable */
+  previous?: number | null;
+  unit: string;
+  definition: string;
+  note: string;
+}
+
+export interface AnalyticsPoint {
+  label: string;
+  /** @nullable */
+  pulled: number | null;
+  /** @nullable */
+  staged: number | null;
+  /** @nullable */
+  returned: number | null;
+  /** @nullable */
+  cleaned: number | null;
+  /** @nullable */
+  racked: number | null;
+  /** @nullable */
+  compliant: number | null;
+  /** @nullable */
+  overrides: number | null;
+  /** @nullable */
+  unverified: number | null;
+  misplaced: number;
+  complaints: number;
+  /** @nullable */
+  openIncidents: number | null;
+  added: number;
+  moved: number;
+  cancelled: number;
+  demand: number;
+}
+
+export interface StaffOption {
+  id: string;
+  name: string;
+}
+
+export interface AnalyticsReport {
+  from: string;
+  to: string;
+  generatedAt: string;
+  coverage: string;
+  collectionSince: string;
+  complete: boolean;
+  metrics: AnalyticsMetric[];
+  timeline: AnalyticsPoint[];
+  workload: AnalyticsPoint[];
+  insights: string[];
+  staff: StaffOption[];
+}
+
+export interface StorageArea {
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+}
+
+export interface StorageRack {
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  id: string;
+  areaId: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  x: number;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  y: number;
+  /**
+     * @minimum 1
+     * @maximum 20
+     */
+  rows: number;
+  /**
+     * @minimum 1
+     * @maximum 25
+     */
+  columns: number;
+  /**
+     * @maxItems 500
+     * @items.minLength 1
+     * @items.maxLength 40
+     */
+  slots: string[];
+}
+
+export interface StorageLayout {
+  /** @maxItems 30 */
+  areas: StorageArea[];
+  /** @maxItems 100 */
+  racks: StorageRack[];
+}
+
+export interface LayoutSaveInput {
+  /** @minimum 0 */
+  revision: number;
+  layout: StorageLayout;
+}
+
+export interface LayoutPublishInput {
+  /** @minimum 0 */
+  revision: number;
+}
+
+export interface SlotIssue {
+  id: string;
+  type: string;
+  assignedSlot: string;
+  foundSlot: string;
+  href: string;
+}
+
+export interface SlotActivity {
+  action: string;
+  status: string;
+  createdAt: string;
+}
+
+export type SlotViewVerification = typeof SlotViewVerification[keyof typeof SlotViewVerification];
+
+
+export const SlotViewVerification = {
+  confirmed: 'confirmed',
+  unverified: 'unverified',
+  unassigned: 'unassigned',
+  away: 'away',
+} as const;
+
+export interface SlotView {
+  label: string;
+  rackId: string;
+  rackName: string;
+  areaId: string;
+  bagId: string;
+  name: string;
+  memberNumber: string;
+  description: string;
+  status: string;
+  location: string;
+  verifiedLocation: string;
+  verifiedAt: string;
+  verification: SlotViewVerification;
+  teeTime: string;
+  date: string;
+  taskId: string;
+  issues: SlotIssue[];
+  recentActivity: SlotActivity[];
+}
+
+export interface BagRoom {
+  revision: number;
+  publishedAt: string;
+  published?: StorageLayout;
+  draft?: StorageLayout;
+  configured: boolean;
+  slots: SlotView[];
+}
+
 export interface AppearanceInput {
   /** @pattern ^#[0-9a-fA-F]{6}$ */
   primaryColor: string;
@@ -402,6 +674,42 @@ export interface SettingsInput {
   /** @minLength 6 */
   accessCode?: string;
 }
+
+export type GetAnalyticsSeriesParams = {
+from?: string;
+to?: string;
+category?: string;
+staffId?: string;
+};
+
+export type GetAnalyticsInsightsParams = {
+from?: string;
+to?: string;
+category?: string;
+staffId?: string;
+};
+
+export type ExportAnalyticsParams = {
+from?: string;
+to?: string;
+category?: string;
+staffId?: string;
+};
+
+export type GetAnalyticsParams = {
+from?: string;
+to?: string;
+category?: string;
+staffId?: string;
+};
+
+export type SearchBagRoomParams = {
+q: string;
+};
+
+export type GetBagRoomSlotParams = {
+slot: string;
+};
 
 export type GetBoardParams = {
 date?: string;

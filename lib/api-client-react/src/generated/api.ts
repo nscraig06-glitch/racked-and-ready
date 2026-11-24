@@ -26,23 +26,40 @@ import type {
 
 import type {
   Activity,
+  AlertAckInput,
+  AlertBoard,
+  AnalyticsReport,
   AppearanceInput,
+  AssistantReply,
   Bag,
   BagCheckInInput,
+  BagRoom,
   Board,
+  DemoResetInput,
+  ExportAnalyticsParams,
   GetActivityParams,
+  GetAnalyticsInsightsParams,
+  GetAnalyticsParams,
+  GetAnalyticsSeriesParams,
+  GetBagRoomSlotParams,
   GetBoardParams,
   GetImportsParams,
   HealthStatus,
   ImportInput,
   ImportPreview,
   ImportVersion,
+  IntelligencePreferences,
+  LayoutPublishInput,
+  LayoutSaveInput,
+  QuestionInput,
   RegistryInput,
   Report,
   ReportInput,
   RequestInput,
+  SearchBagRoomParams,
   SettingsInput,
   ShiftInput,
+  SlotView,
   StaffInput,
   StatusInput,
   Success,
@@ -77,6 +94,1368 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetAnalyticsSeriesUrl = (params?: GetAnalyticsSeriesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/analytics/series?${stringifiedParams}` : `/api/analytics/series`
+}
+
+export const getAnalyticsSeries = async (params?: GetAnalyticsSeriesParams, options?: Parameters<typeof customFetch>[1]): Promise<AnalyticsReport> => {
+
+  return customFetch<AnalyticsReport>(getGetAnalyticsSeriesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAnalyticsSeriesQueryKey = (params?: GetAnalyticsSeriesParams,) => {
+    return [
+    `/api/analytics/series`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAnalyticsSeriesQueryOptions = <TData = Awaited<ReturnType<typeof getAnalyticsSeries>>, TError = ErrorType<unknown>>(params?: GetAnalyticsSeriesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsSeries>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnalyticsSeriesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnalyticsSeries>>> = ({ signal }) => getAnalyticsSeries(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsSeries>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnalyticsSeriesQueryResult = NonNullable<Awaited<ReturnType<typeof getAnalyticsSeries>>>
+export type GetAnalyticsSeriesQueryError = ErrorType<unknown>
+
+
+export function useGetAnalyticsSeries<TData = Awaited<ReturnType<typeof getAnalyticsSeries>>, TError = ErrorType<unknown>>(
+ params: undefined |  GetAnalyticsSeriesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsSeries>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsSeries>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsSeries>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsSeries<TData = Awaited<ReturnType<typeof getAnalyticsSeries>>, TError = ErrorType<unknown>>(
+ params?: GetAnalyticsSeriesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsSeries>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsSeries>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsSeries>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsSeries<TData = Awaited<ReturnType<typeof getAnalyticsSeries>>, TError = ErrorType<unknown>>(
+ params?: GetAnalyticsSeriesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsSeries>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetAnalyticsSeries<TData = Awaited<ReturnType<typeof getAnalyticsSeries>>, TError = ErrorType<unknown>>(
+ params?: GetAnalyticsSeriesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsSeries>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnalyticsSeriesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAnalyticsInsightsUrl = (params?: GetAnalyticsInsightsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/analytics/insights?${stringifiedParams}` : `/api/analytics/insights`
+}
+
+export const getAnalyticsInsights = async (params?: GetAnalyticsInsightsParams, options?: Parameters<typeof customFetch>[1]): Promise<AnalyticsReport> => {
+
+  return customFetch<AnalyticsReport>(getGetAnalyticsInsightsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAnalyticsInsightsQueryKey = (params?: GetAnalyticsInsightsParams,) => {
+    return [
+    `/api/analytics/insights`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAnalyticsInsightsQueryOptions = <TData = Awaited<ReturnType<typeof getAnalyticsInsights>>, TError = ErrorType<unknown>>(params?: GetAnalyticsInsightsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsInsights>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnalyticsInsightsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnalyticsInsights>>> = ({ signal }) => getAnalyticsInsights(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsInsights>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnalyticsInsightsQueryResult = NonNullable<Awaited<ReturnType<typeof getAnalyticsInsights>>>
+export type GetAnalyticsInsightsQueryError = ErrorType<unknown>
+
+
+export function useGetAnalyticsInsights<TData = Awaited<ReturnType<typeof getAnalyticsInsights>>, TError = ErrorType<unknown>>(
+ params: undefined |  GetAnalyticsInsightsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsInsights>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsInsights>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsInsights>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsInsights<TData = Awaited<ReturnType<typeof getAnalyticsInsights>>, TError = ErrorType<unknown>>(
+ params?: GetAnalyticsInsightsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsInsights>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalyticsInsights>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalyticsInsights>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalyticsInsights<TData = Awaited<ReturnType<typeof getAnalyticsInsights>>, TError = ErrorType<unknown>>(
+ params?: GetAnalyticsInsightsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsInsights>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetAnalyticsInsights<TData = Awaited<ReturnType<typeof getAnalyticsInsights>>, TError = ErrorType<unknown>>(
+ params?: GetAnalyticsInsightsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalyticsInsights>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnalyticsInsightsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getExportAnalyticsUrl = (params?: ExportAnalyticsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/analytics/export?${stringifiedParams}` : `/api/analytics/export`
+}
+
+export const exportAnalytics = async (params?: ExportAnalyticsParams, options?: Parameters<typeof customFetch>[1]): Promise<string> => {
+
+  return customFetch<string>(getExportAnalyticsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportAnalyticsQueryKey = (params?: ExportAnalyticsParams,) => {
+    return [
+    `/api/analytics/export`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getExportAnalyticsQueryOptions = <TData = Awaited<ReturnType<typeof exportAnalytics>>, TError = ErrorType<unknown>>(params?: ExportAnalyticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportAnalytics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportAnalyticsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportAnalytics>>> = ({ signal }) => exportAnalytics(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportAnalytics>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ExportAnalyticsQueryResult = NonNullable<Awaited<ReturnType<typeof exportAnalytics>>>
+export type ExportAnalyticsQueryError = ErrorType<unknown>
+
+
+export function useExportAnalytics<TData = Awaited<ReturnType<typeof exportAnalytics>>, TError = ErrorType<unknown>>(
+ params: undefined |  ExportAnalyticsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportAnalytics>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportAnalytics>>,
+          TError,
+          Awaited<ReturnType<typeof exportAnalytics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportAnalytics<TData = Awaited<ReturnType<typeof exportAnalytics>>, TError = ErrorType<unknown>>(
+ params?: ExportAnalyticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportAnalytics>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportAnalytics>>,
+          TError,
+          Awaited<ReturnType<typeof exportAnalytics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useExportAnalytics<TData = Awaited<ReturnType<typeof exportAnalytics>>, TError = ErrorType<unknown>>(
+ params?: ExportAnalyticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportAnalytics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useExportAnalytics<TData = Awaited<ReturnType<typeof exportAnalytics>>, TError = ErrorType<unknown>>(
+ params?: ExportAnalyticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportAnalytics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getExportAnalyticsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAnalyticsUrl = (params?: GetAnalyticsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/analytics/summary?${stringifiedParams}` : `/api/analytics/summary`
+}
+
+export const getAnalytics = async (params?: GetAnalyticsParams, options?: Parameters<typeof customFetch>[1]): Promise<AnalyticsReport> => {
+
+  return customFetch<AnalyticsReport>(getGetAnalyticsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAnalyticsQueryKey = (params?: GetAnalyticsParams,) => {
+    return [
+    `/api/analytics/summary`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAnalyticsQueryOptions = <TData = Awaited<ReturnType<typeof getAnalytics>>, TError = ErrorType<unknown>>(params?: GetAnalyticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalytics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAnalyticsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAnalytics>>> = ({ signal }) => getAnalytics(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAnalytics>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAnalyticsQueryResult = NonNullable<Awaited<ReturnType<typeof getAnalytics>>>
+export type GetAnalyticsQueryError = ErrorType<unknown>
+
+
+export function useGetAnalytics<TData = Awaited<ReturnType<typeof getAnalytics>>, TError = ErrorType<unknown>>(
+ params: undefined |  GetAnalyticsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalytics>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalytics>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalytics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalytics<TData = Awaited<ReturnType<typeof getAnalytics>>, TError = ErrorType<unknown>>(
+ params?: GetAnalyticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalytics>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAnalytics>>,
+          TError,
+          Awaited<ReturnType<typeof getAnalytics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetAnalytics<TData = Awaited<ReturnType<typeof getAnalytics>>, TError = ErrorType<unknown>>(
+ params?: GetAnalyticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalytics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetAnalytics<TData = Awaited<ReturnType<typeof getAnalytics>>, TError = ErrorType<unknown>>(
+ params?: GetAnalyticsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAnalytics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAnalyticsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetOperationalAlertsUrl = () => {
+
+
+
+
+  return `/api/intelligence/alerts`
+}
+
+export const getOperationalAlerts = async ( options?: Parameters<typeof customFetch>[1]): Promise<AlertBoard> => {
+
+  return customFetch<AlertBoard>(getGetOperationalAlertsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOperationalAlertsQueryKey = () => {
+    return [
+    `/api/intelligence/alerts`
+    ] as const;
+    }
+
+
+export const getGetOperationalAlertsQueryOptions = <TData = Awaited<ReturnType<typeof getOperationalAlerts>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOperationalAlerts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOperationalAlertsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOperationalAlerts>>> = ({ signal }) => getOperationalAlerts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOperationalAlerts>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetOperationalAlertsQueryResult = NonNullable<Awaited<ReturnType<typeof getOperationalAlerts>>>
+export type GetOperationalAlertsQueryError = ErrorType<unknown>
+
+
+export function useGetOperationalAlerts<TData = Awaited<ReturnType<typeof getOperationalAlerts>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOperationalAlerts>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOperationalAlerts>>,
+          TError,
+          Awaited<ReturnType<typeof getOperationalAlerts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetOperationalAlerts<TData = Awaited<ReturnType<typeof getOperationalAlerts>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOperationalAlerts>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getOperationalAlerts>>,
+          TError,
+          Awaited<ReturnType<typeof getOperationalAlerts>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetOperationalAlerts<TData = Awaited<ReturnType<typeof getOperationalAlerts>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOperationalAlerts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetOperationalAlerts<TData = Awaited<ReturnType<typeof getOperationalAlerts>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getOperationalAlerts>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetOperationalAlertsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGenerateBriefingUrl = () => {
+
+
+
+
+  return `/api/intelligence/briefing`
+}
+
+export const generateBriefing = async ( options?: Parameters<typeof customFetch>[1]): Promise<AssistantReply> => {
+
+  return customFetch<AssistantReply>(getGenerateBriefingUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getGenerateBriefingMutationKey = () => ['generateBriefing'] as const;
+
+export const getGenerateBriefingMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateBriefing>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateBriefing>>, TError,void, TContext> => {
+
+const mutationKey = getGenerateBriefingMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateBriefing>>, void> = () => {
+
+
+          return  generateBriefing(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerateBriefingMutationResult = NonNullable<Awaited<ReturnType<typeof generateBriefing>>>
+
+    export type GenerateBriefingMutationError = ErrorType<unknown>
+
+
+    export const useGenerateBriefing = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateBriefing>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof generateBriefing>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getGenerateBriefingMutationOptions(options), queryClient);
+    }
+
+export const getAskRackedUrl = () => {
+
+
+
+
+  return `/api/intelligence/questions`
+}
+
+export const askRacked = async (questionInput: QuestionInput, options?: Parameters<typeof customFetch>[1]): Promise<AssistantReply> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<AssistantReply>(getAskRackedUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(questionInput)
+  }
+);}
+
+
+
+
+
+export const getAskRackedMutationKey = () => ['askRacked'] as const;
+
+export const getAskRackedMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askRacked>>, TError,AskRackedMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof askRacked>>, TError,AskRackedMutationVariables, TContext> => {
+
+const mutationKey = getAskRackedMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof askRacked>>, AskRackedMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  askRacked(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AskRackedMutationResult = NonNullable<Awaited<ReturnType<typeof askRacked>>>
+    export type AskRackedMutationBody = BodyType<QuestionInput>
+    export type AskRackedMutationError = ErrorType<unknown>
+    export type AskRackedMutationVariables = {data: BodyType<QuestionInput>}
+
+    export const useAskRacked = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof askRacked>>, TError,AskRackedMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof askRacked>>,
+        TError,
+        AskRackedMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAskRackedMutationOptions(options), queryClient);
+    }
+
+export const getAcknowledgeAlertUrl = () => {
+
+
+
+
+  return `/api/intelligence/acknowledge`
+}
+
+export const acknowledgeAlert = async (alertAckInput: AlertAckInput, options?: Parameters<typeof customFetch>[1]): Promise<Success> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Success>(getAcknowledgeAlertUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(alertAckInput)
+  }
+);}
+
+
+
+
+
+export const getAcknowledgeAlertMutationKey = () => ['acknowledgeAlert'] as const;
+
+export const getAcknowledgeAlertMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acknowledgeAlert>>, TError,AcknowledgeAlertMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof acknowledgeAlert>>, TError,AcknowledgeAlertMutationVariables, TContext> => {
+
+const mutationKey = getAcknowledgeAlertMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof acknowledgeAlert>>, AcknowledgeAlertMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  acknowledgeAlert(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AcknowledgeAlertMutationResult = NonNullable<Awaited<ReturnType<typeof acknowledgeAlert>>>
+    export type AcknowledgeAlertMutationBody = BodyType<AlertAckInput>
+    export type AcknowledgeAlertMutationError = ErrorType<unknown>
+    export type AcknowledgeAlertMutationVariables = {data: BodyType<AlertAckInput>}
+
+    export const useAcknowledgeAlert = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof acknowledgeAlert>>, TError,AcknowledgeAlertMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof acknowledgeAlert>>,
+        TError,
+        AcknowledgeAlertMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAcknowledgeAlertMutationOptions(options), queryClient);
+    }
+
+export const getSaveIntelligencePreferencesUrl = () => {
+
+
+
+
+  return `/api/intelligence/preferences`
+}
+
+export const saveIntelligencePreferences = async (intelligencePreferences: IntelligencePreferences, options?: Parameters<typeof customFetch>[1]): Promise<Success> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Success>(getSaveIntelligencePreferencesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(intelligencePreferences)
+  }
+);}
+
+
+
+
+
+export const getSaveIntelligencePreferencesMutationKey = () => ['saveIntelligencePreferences'] as const;
+
+export const getSaveIntelligencePreferencesMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveIntelligencePreferences>>, TError,SaveIntelligencePreferencesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveIntelligencePreferences>>, TError,SaveIntelligencePreferencesMutationVariables, TContext> => {
+
+const mutationKey = getSaveIntelligencePreferencesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveIntelligencePreferences>>, SaveIntelligencePreferencesMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveIntelligencePreferences(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveIntelligencePreferencesMutationResult = NonNullable<Awaited<ReturnType<typeof saveIntelligencePreferences>>>
+    export type SaveIntelligencePreferencesMutationBody = BodyType<IntelligencePreferences>
+    export type SaveIntelligencePreferencesMutationError = ErrorType<unknown>
+    export type SaveIntelligencePreferencesMutationVariables = {data: BodyType<IntelligencePreferences>}
+
+    export const useSaveIntelligencePreferences = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveIntelligencePreferences>>, TError,SaveIntelligencePreferencesMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveIntelligencePreferences>>,
+        TError,
+        SaveIntelligencePreferencesMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveIntelligencePreferencesMutationOptions(options), queryClient);
+    }
+
+export const getGetBagRoomUrl = () => {
+
+
+
+
+  return `/api/bag-room/layout`
+}
+
+export const getBagRoom = async ( options?: Parameters<typeof customFetch>[1]): Promise<BagRoom> => {
+
+  return customFetch<BagRoom>(getGetBagRoomUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBagRoomQueryKey = () => {
+    return [
+    `/api/bag-room/layout`
+    ] as const;
+    }
+
+
+export const getGetBagRoomQueryOptions = <TData = Awaited<ReturnType<typeof getBagRoom>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBagRoom>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBagRoomQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBagRoom>>> = ({ signal }) => getBagRoom({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBagRoom>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetBagRoomQueryResult = NonNullable<Awaited<ReturnType<typeof getBagRoom>>>
+export type GetBagRoomQueryError = ErrorType<unknown>
+
+
+export function useGetBagRoom<TData = Awaited<ReturnType<typeof getBagRoom>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBagRoom>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBagRoom>>,
+          TError,
+          Awaited<ReturnType<typeof getBagRoom>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetBagRoom<TData = Awaited<ReturnType<typeof getBagRoom>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBagRoom>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBagRoom>>,
+          TError,
+          Awaited<ReturnType<typeof getBagRoom>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetBagRoom<TData = Awaited<ReturnType<typeof getBagRoom>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBagRoom>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetBagRoom<TData = Awaited<ReturnType<typeof getBagRoom>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBagRoom>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetBagRoomQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveBagRoomDraftUrl = () => {
+
+
+
+
+  return `/api/bag-room/layout/draft`
+}
+
+export const saveBagRoomDraft = async (layoutSaveInput: LayoutSaveInput, options?: Parameters<typeof customFetch>[1]): Promise<Success> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Success>(getSaveBagRoomDraftUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(layoutSaveInput)
+  }
+);}
+
+
+
+
+
+export const getSaveBagRoomDraftMutationKey = () => ['saveBagRoomDraft'] as const;
+
+export const getSaveBagRoomDraftMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveBagRoomDraft>>, TError,SaveBagRoomDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveBagRoomDraft>>, TError,SaveBagRoomDraftMutationVariables, TContext> => {
+
+const mutationKey = getSaveBagRoomDraftMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveBagRoomDraft>>, SaveBagRoomDraftMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveBagRoomDraft(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveBagRoomDraftMutationResult = NonNullable<Awaited<ReturnType<typeof saveBagRoomDraft>>>
+    export type SaveBagRoomDraftMutationBody = BodyType<LayoutSaveInput>
+    export type SaveBagRoomDraftMutationError = ErrorType<unknown>
+    export type SaveBagRoomDraftMutationVariables = {data: BodyType<LayoutSaveInput>}
+
+    export const useSaveBagRoomDraft = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveBagRoomDraft>>, TError,SaveBagRoomDraftMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveBagRoomDraft>>,
+        TError,
+        SaveBagRoomDraftMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveBagRoomDraftMutationOptions(options), queryClient);
+    }
+
+export const getPublishBagRoomUrl = () => {
+
+
+
+
+  return `/api/bag-room/layout/publish`
+}
+
+export const publishBagRoom = async (layoutPublishInput: LayoutPublishInput, options?: Parameters<typeof customFetch>[1]): Promise<Success> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Success>(getPublishBagRoomUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(layoutPublishInput)
+  }
+);}
+
+
+
+
+
+export const getPublishBagRoomMutationKey = () => ['publishBagRoom'] as const;
+
+export const getPublishBagRoomMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishBagRoom>>, TError,PublishBagRoomMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof publishBagRoom>>, TError,PublishBagRoomMutationVariables, TContext> => {
+
+const mutationKey = getPublishBagRoomMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof publishBagRoom>>, PublishBagRoomMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  publishBagRoom(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PublishBagRoomMutationResult = NonNullable<Awaited<ReturnType<typeof publishBagRoom>>>
+    export type PublishBagRoomMutationBody = BodyType<LayoutPublishInput>
+    export type PublishBagRoomMutationError = ErrorType<unknown>
+    export type PublishBagRoomMutationVariables = {data: BodyType<LayoutPublishInput>}
+
+    export const usePublishBagRoom = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishBagRoom>>, TError,PublishBagRoomMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof publishBagRoom>>,
+        TError,
+        PublishBagRoomMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPublishBagRoomMutationOptions(options), queryClient);
+    }
+
+export const getSearchBagRoomUrl = (params: SearchBagRoomParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/bag-room/search?${stringifiedParams}` : `/api/bag-room/search`
+}
+
+export const searchBagRoom = async (params: SearchBagRoomParams, options?: Parameters<typeof customFetch>[1]): Promise<SlotView[]> => {
+
+  return customFetch<SlotView[]>(getSearchBagRoomUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSearchBagRoomQueryKey = (params?: SearchBagRoomParams,) => {
+    return [
+    `/api/bag-room/search`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getSearchBagRoomQueryOptions = <TData = Awaited<ReturnType<typeof searchBagRoom>>, TError = ErrorType<unknown>>(params: SearchBagRoomParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchBagRoom>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSearchBagRoomQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof searchBagRoom>>> = ({ signal }) => searchBagRoom(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof searchBagRoom>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SearchBagRoomQueryResult = NonNullable<Awaited<ReturnType<typeof searchBagRoom>>>
+export type SearchBagRoomQueryError = ErrorType<unknown>
+
+
+export function useSearchBagRoom<TData = Awaited<ReturnType<typeof searchBagRoom>>, TError = ErrorType<unknown>>(
+ params: SearchBagRoomParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchBagRoom>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchBagRoom>>,
+          TError,
+          Awaited<ReturnType<typeof searchBagRoom>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSearchBagRoom<TData = Awaited<ReturnType<typeof searchBagRoom>>, TError = ErrorType<unknown>>(
+ params: SearchBagRoomParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchBagRoom>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchBagRoom>>,
+          TError,
+          Awaited<ReturnType<typeof searchBagRoom>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSearchBagRoom<TData = Awaited<ReturnType<typeof searchBagRoom>>, TError = ErrorType<unknown>>(
+ params: SearchBagRoomParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchBagRoom>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useSearchBagRoom<TData = Awaited<ReturnType<typeof searchBagRoom>>, TError = ErrorType<unknown>>(
+ params: SearchBagRoomParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchBagRoom>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSearchBagRoomQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetBagRoomSlotUrl = (params: GetBagRoomSlotParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/bag-room/slot?${stringifiedParams}` : `/api/bag-room/slot`
+}
+
+export const getBagRoomSlot = async (params: GetBagRoomSlotParams, options?: Parameters<typeof customFetch>[1]): Promise<SlotView> => {
+
+  return customFetch<SlotView>(getGetBagRoomSlotUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBagRoomSlotQueryKey = (params?: GetBagRoomSlotParams,) => {
+    return [
+    `/api/bag-room/slot`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetBagRoomSlotQueryOptions = <TData = Awaited<ReturnType<typeof getBagRoomSlot>>, TError = ErrorType<unknown>>(params: GetBagRoomSlotParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBagRoomSlot>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBagRoomSlotQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBagRoomSlot>>> = ({ signal }) => getBagRoomSlot(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBagRoomSlot>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetBagRoomSlotQueryResult = NonNullable<Awaited<ReturnType<typeof getBagRoomSlot>>>
+export type GetBagRoomSlotQueryError = ErrorType<unknown>
+
+
+export function useGetBagRoomSlot<TData = Awaited<ReturnType<typeof getBagRoomSlot>>, TError = ErrorType<unknown>>(
+ params: GetBagRoomSlotParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBagRoomSlot>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBagRoomSlot>>,
+          TError,
+          Awaited<ReturnType<typeof getBagRoomSlot>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetBagRoomSlot<TData = Awaited<ReturnType<typeof getBagRoomSlot>>, TError = ErrorType<unknown>>(
+ params: GetBagRoomSlotParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBagRoomSlot>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getBagRoomSlot>>,
+          TError,
+          Awaited<ReturnType<typeof getBagRoomSlot>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetBagRoomSlot<TData = Awaited<ReturnType<typeof getBagRoomSlot>>, TError = ErrorType<unknown>>(
+ params: GetBagRoomSlotParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBagRoomSlot>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetBagRoomSlot<TData = Awaited<ReturnType<typeof getBagRoomSlot>>, TError = ErrorType<unknown>>(
+ params: GetBagRoomSlotParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getBagRoomSlot>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetBagRoomSlotQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getResetOperationsDemoUrl = () => {
+
+
+
+
+  return `/api/demo/reset`
+}
+
+export const resetOperationsDemo = async (demoResetInput: DemoResetInput, options?: Parameters<typeof customFetch>[1]): Promise<Success> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Success>(getResetOperationsDemoUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(demoResetInput)
+  }
+);}
+
+
+
+
+
+export const getResetOperationsDemoMutationKey = () => ['resetOperationsDemo'] as const;
+
+export const getResetOperationsDemoMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetOperationsDemo>>, TError,ResetOperationsDemoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resetOperationsDemo>>, TError,ResetOperationsDemoMutationVariables, TContext> => {
+
+const mutationKey = getResetOperationsDemoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resetOperationsDemo>>, ResetOperationsDemoMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  resetOperationsDemo(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResetOperationsDemoMutationResult = NonNullable<Awaited<ReturnType<typeof resetOperationsDemo>>>
+    export type ResetOperationsDemoMutationBody = BodyType<DemoResetInput>
+    export type ResetOperationsDemoMutationError = ErrorType<unknown>
+    export type ResetOperationsDemoMutationVariables = {data: BodyType<DemoResetInput>}
+
+    export const useResetOperationsDemo = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetOperationsDemo>>, TError,ResetOperationsDemoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resetOperationsDemo>>,
+        TError,
+        ResetOperationsDemoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResetOperationsDemoMutationOptions(options), queryClient);
+    }
 
 export const getHealthCheckUrl = () => {
 

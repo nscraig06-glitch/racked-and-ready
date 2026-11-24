@@ -1,6 +1,7 @@
 import type { Bag, State, Task } from "./operation-types";
 
 export const stagingLocations = ["Cart", "Push Cart", "On Rack"];
+export const isTakenHome = (bag: Bag) => bag.takenHome ?? bag.currentStatus === "taken_home";
 export function currentBag(state: State, bag: Bag): Bag {
   const latest = state.tasks.filter(t => t.bagId === bag.id && t.status !== "to_pull")
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];

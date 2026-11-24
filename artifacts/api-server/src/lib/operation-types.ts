@@ -1,5 +1,8 @@
 import type { z } from "zod";
 import type * as V from "@workspace/api-zod";
+import type { Evidence } from "./operational-evidence";
+import type { LayoutState } from "./storage-map";
+import type { IntelligenceState } from "./operational-alerts";
 
 export type Bag = z.infer<typeof V.GetBagsResponse>[number];
 export type Task = z.infer<typeof V.GetBoardResponse>["tasks"][number];
@@ -17,6 +20,9 @@ export type Version = z.infer<typeof V.GetImportsResponse>[number] & {
   rows: Preview["rows"];
 };
 export type State = {
+  evidence?: Evidence;
+  storageMap?: LayoutState;
+  intelligence?: IntelligenceState;
   appearance?: { primaryColor: string; accentColor: string };
   clubName: string;
   accessHash: string;

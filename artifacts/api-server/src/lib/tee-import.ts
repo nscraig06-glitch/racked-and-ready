@@ -3,6 +3,7 @@ import type * as V from "@workspace/api-zod";
 import type { Context, Preview, State, Task } from "./operation-types";
 import { actor, assert, log } from "./operation-store";
 import { now, uid } from "./operation-seed";
+import { isTakenHome } from "./bag-workflow";
 
 type Input = z.infer<typeof V.PreviewImportBody>;
 export function validDate(value: string) {
@@ -104,7 +105,7 @@ export function preview(state: State, input: Input): Preview {
 }
 export function taskForBag(ctx: Context, bagId: string, date: string, time: string, source: Task["source"]): Task {
   const bag = ctx.state.bags.find(b => b.id === bagId && b.active);
-  assert(bag && !bag.takenHome, "Bag is inactive or taken home. Check it in first.", 409);
+  assert(bag && !isTakenHome(bag), "Bag is inactive or taken home. Check it in first.", 409);
   return {
     id: uid(), bagId, name: bag.name, memberNumber: bag.memberNumber, slot: bag.slot,
     description: bag.description, date, teeTime: time, status: "to_pull", source, location: "",
@@ -127,7 +128,7 @@ export function commit(ctx: Context, input: Input) {
     }
   }
   for (const row of result.rows.filter(r => r.bagId && !r.skip)) {
-    if (state.bags.find(b => b.id === row.bagId)?.takenHome) continue;
+    if (state.bags.some(b => b.id === row.bagId && isTakenHome(b))) continue;
     let task = state.tasks.filter(t => t.bagId === row.bagId && t.date === input.date && t.status !== "taken_home")
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
     if (!task) {

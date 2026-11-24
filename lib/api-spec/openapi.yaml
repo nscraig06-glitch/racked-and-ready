@@ -6,6 +6,196 @@ info:
 servers:
   - url: /api
 paths:
+  /analytics/series:
+    get:
+      operationId: getAnalyticsSeries
+      parameters:
+        - { name: from, in: query, schema: { type: string } }
+        - { name: to, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: staffId, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Filtered series and shared coverage metadata
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnalyticsReport" }
+  /analytics/insights:
+    get:
+      operationId: getAnalyticsInsights
+      parameters:
+        - { name: from, in: query, schema: { type: string } }
+        - { name: to, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: staffId, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Supported insights and shared coverage metadata
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnalyticsReport" }
+  /analytics/export:
+    get:
+      operationId: exportAnalytics
+      parameters:
+        - { name: from, in: query, schema: { type: string } }
+        - { name: to, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: staffId, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Filtered formula-safe CSV
+          content:
+            text/csv:
+              schema: { type: string }
+  /analytics/summary:
+    get:
+      operationId: getAnalytics
+      parameters:
+        - { name: from, in: query, schema: { type: string } }
+        - { name: to, in: query, schema: { type: string } }
+        - { name: category, in: query, schema: { type: string } }
+        - { name: staffId, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Filtered reporting with history coverage
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AnalyticsReport" }
+  /intelligence/alerts:
+    get:
+      operationId: getOperationalAlerts
+      responses:
+        "200":
+          description: Current operational alerts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AlertBoard" }
+  /intelligence/briefing:
+    post:
+      operationId: generateBriefing
+      responses:
+        "200":
+          description: Facts-based briefing
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssistantReply" }
+  /intelligence/questions:
+    post:
+      operationId: askRacked
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuestionInput"
+      responses:
+        "200":
+          description: Read-only operational answer
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssistantReply" }
+  /intelligence/acknowledge:
+    post:
+      operationId: acknowledgeAlert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AlertAckInput" }
+      responses:
+        "200":
+          description: Acknowledged, not resolved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Success" }
+  /intelligence/preferences:
+    post:
+      operationId: saveIntelligencePreferences
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/IntelligencePreferences" }
+      responses:
+        "200":
+          description: Preferences saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Success" }
+  /bag-room/layout:
+    get:
+      operationId: getBagRoom
+      responses:
+        "200":
+          description: Published layout and registry-backed slot views
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BagRoom" }
+  /bag-room/layout/draft:
+    put:
+      operationId: saveBagRoomDraft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LayoutSaveInput" }
+      responses:
+        "200":
+          description: Draft saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Success" }
+  /bag-room/layout/publish:
+    post:
+      operationId: publishBagRoom
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LayoutPublishInput" }
+      responses:
+        "200":
+          description: Published
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Success" }
+  /bag-room/search:
+    get:
+      operationId: searchBagRoom
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Slot search
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/SlotView" } }
+  /bag-room/slot:
+    get:
+      operationId: getBagRoomSlot
+      parameters:
+        - { name: slot, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Safe slot details
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SlotView" }
+  /demo/reset:
+    post:
+      operationId: resetOperationsDemo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DemoResetInput" }
+      responses:
+        "200":
+          description: Only the current fictional demo reset
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Success" }
   /healthz:
     get:
       operationId: healthCheck
@@ -256,6 +446,204 @@ paths:
               schema: { $ref: "#/components/schemas/Success" }
 components:
   schemas:
+    DemoResetInput:
+      type: object
+      required: [confirmation]
+      properties:
+        confirmation: { type: string, enum: [RESET DEMO] }
+    QuestionInput:
+      type: object
+      required: [question]
+      properties:
+        question: { type: string, minLength: 1, maxLength: 500 }
+    AlertAckInput:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, maxLength: 200 }
+    IntelligencePreferences:
+      type: object
+      required: [warningMinutes]
+      properties:
+        warningMinutes: { type: integer, minimum: 5, maximum: 120 }
+    ActionLink:
+      type: object
+      required: [label, href]
+      properties:
+        label: { type: string }
+        href: { type: string }
+    AssistantReply:
+      type: object
+      required: [answer, facts, actions, mode, generatedAt, coverage]
+      properties:
+        answer: { type: string }
+        facts: { type: array, items: { type: string } }
+        actions: { type: array, items: { $ref: "#/components/schemas/ActionLink" } }
+        mode: { type: string, enum: [rules] }
+        generatedAt: { type: string }
+        coverage: { type: string }
+    OperationalAlert:
+      type: object
+      required: [id, category, priority, title, explanation, bagId, name, slot, eventAt, action, href, mapHref, acknowledged, resolvedAt]
+      properties:
+        id: { type: string }
+        category: { type: string }
+        priority: { type: string, enum: [critical, high, medium, informational] }
+        title: { type: string }
+        explanation: { type: string }
+        bagId: { type: string }
+        name: { type: string }
+        slot: { type: string }
+        eventAt: { type: string }
+        action: { type: string }
+        href: { type: string }
+        mapHref: { type: string }
+        acknowledged: { type: boolean }
+        resolvedAt: { type: string }
+    AlertBoard:
+      type: object
+      required: [active, resolved, generatedAt, warningMinutes, rules]
+      properties:
+        active: { type: array, items: { $ref: "#/components/schemas/OperationalAlert" } }
+        resolved: { type: array, items: { $ref: "#/components/schemas/OperationalAlert" } }
+        generatedAt: { type: string }
+        warningMinutes: { type: integer }
+        rules: { type: array, items: { type: string } }
+    AnalyticsMetric:
+      type: object
+      required: [key, label, value, unit, definition, note]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        value: { type: number, nullable: true }
+        previous: { type: number, nullable: true }
+        unit: { type: string }
+        definition: { type: string }
+        note: { type: string }
+    AnalyticsPoint:
+      type: object
+      required: [label, pulled, staged, returned, cleaned, racked, compliant, overrides, unverified, misplaced, complaints, openIncidents, added, moved, cancelled, demand]
+      properties:
+        label: { type: string }
+        pulled: { type: integer, nullable: true }
+        staged: { type: integer, nullable: true }
+        returned: { type: integer, nullable: true }
+        cleaned: { type: integer, nullable: true }
+        racked: { type: integer, nullable: true }
+        compliant: { type: integer, nullable: true }
+        overrides: { type: integer, nullable: true }
+        unverified: { type: integer, nullable: true }
+        misplaced: { type: integer }
+        complaints: { type: integer }
+        openIncidents: { type: integer, nullable: true }
+        added: { type: integer }
+        moved: { type: integer }
+        cancelled: { type: integer }
+        demand: { type: integer }
+    StaffOption:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+    AnalyticsReport:
+      type: object
+      required: [from, to, generatedAt, coverage, collectionSince, complete, metrics, timeline, workload, insights, staff]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        generatedAt: { type: string }
+        coverage: { type: string }
+        collectionSince: { type: string }
+        complete: { type: boolean }
+        metrics: { type: array, items: { $ref: "#/components/schemas/AnalyticsMetric" } }
+        timeline: { type: array, items: { $ref: "#/components/schemas/AnalyticsPoint" } }
+        workload: { type: array, items: { $ref: "#/components/schemas/AnalyticsPoint" } }
+        insights: { type: array, items: { type: string } }
+        staff: { type: array, items: { $ref: "#/components/schemas/StaffOption" } }
+    StorageArea:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 60 }
+        name: { type: string, minLength: 1, maxLength: 80 }
+    StorageRack:
+      type: object
+      required: [id, areaId, name, x, y, rows, columns, slots]
+      properties:
+        id: { type: string, minLength: 1, maxLength: 60 }
+        areaId: { type: string }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        x: { type: integer, minimum: 0, maximum: 100 }
+        y: { type: integer, minimum: 0, maximum: 100 }
+        rows: { type: integer, minimum: 1, maximum: 20 }
+        columns: { type: integer, minimum: 1, maximum: 25 }
+        slots: { type: array, maxItems: 500, items: { type: string, minLength: 1, maxLength: 40 } }
+    StorageLayout:
+      type: object
+      required: [areas, racks]
+      properties:
+        areas: { type: array, maxItems: 30, items: { $ref: "#/components/schemas/StorageArea" } }
+        racks: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/StorageRack" } }
+    LayoutSaveInput:
+      type: object
+      required: [revision, layout]
+      properties:
+        revision: { type: integer, minimum: 0 }
+        layout: { $ref: "#/components/schemas/StorageLayout" }
+    LayoutPublishInput:
+      type: object
+      required: [revision]
+      properties:
+        revision: { type: integer, minimum: 0 }
+    SlotIssue:
+      type: object
+      required: [id, type, assignedSlot, foundSlot, href]
+      properties:
+        id: { type: string }
+        type: { type: string }
+        assignedSlot: { type: string }
+        foundSlot: { type: string }
+        href: { type: string }
+    SlotActivity:
+      type: object
+      required: [action, status, createdAt]
+      properties:
+        action: { type: string }
+        status: { type: string }
+        createdAt: { type: string }
+    SlotView:
+      type: object
+      required: [label, rackId, rackName, areaId, bagId, name, memberNumber, description, status, location, verifiedLocation, verifiedAt, verification, teeTime, date, taskId, issues, recentActivity]
+      properties:
+        label: { type: string }
+        rackId: { type: string }
+        rackName: { type: string }
+        areaId: { type: string }
+        bagId: { type: string }
+        name: { type: string }
+        memberNumber: { type: string }
+        description: { type: string }
+        status: { type: string }
+        location: { type: string }
+        verifiedLocation: { type: string }
+        verifiedAt: { type: string }
+        verification: { type: string, enum: [confirmed, unverified, unassigned, away] }
+        teeTime: { type: string }
+        date: { type: string }
+        taskId: { type: string }
+        issues: { type: array, items: { $ref: "#/components/schemas/SlotIssue" } }
+        recentActivity: { type: array, items: { $ref: "#/components/schemas/SlotActivity" } }
+    BagRoom:
+      type: object
+      required: [revision, publishedAt, slots, configured]
+      properties:
+        revision: { type: integer }
+        publishedAt: { type: string }
+        published: { $ref: "#/components/schemas/StorageLayout" }
+        draft: { $ref: "#/components/schemas/StorageLayout" }
+        configured: { type: boolean }
+        slots: { type: array, items: { $ref: "#/components/schemas/SlotView" } }
     AppearanceInput:
       type: object
       required: [primaryColor, accentColor]

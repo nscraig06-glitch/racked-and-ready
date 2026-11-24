@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearch } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import { useGetReports, getGetReportsQueryKey, useSaveReport, type Bag, type Report, type ReportInputType } from '@workspace/api-client-react';
 import { Flag, Plus, CheckCircle2, MapPinOff, Droplets, UserRound } from 'lucide-react';
@@ -18,7 +19,19 @@ export default function ReportsPage() {
   const save = useSaveReport();
   const qc = useQueryClient();
   const { toast } = useToast();
-  const [tab, setTab] = useState<'open' | 'resolved'>('open');
+  const search = useSearch();
+  const focusId = new URLSearchParams(search).get('report');
+  const [tab, setTab] = useState<'open' | 'resolved'>(() => (new URLSearchParams(search).get('tab') === 'resolved' ? 'resolved' : 'open'));
+  // Deep link /reports?report=ID opens the right tab and scrolls the report into view.
+  useEffect(() => {
+    if (!focusId || !reports.data) return;
+    const r = reports.data.find((x) => x.id === focusId);
+    if (!r) return;
+    setTab(r.resolved ? 'resolved' : 'open');
+    setType('all');
+    const t = setTimeout(() => document.querySelector(`[data-testid="card-report-${CSS.escape(focusId)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 120);
+    return () => clearTimeout(t);
+  }, [focusId, reports.data]);
   const [type, setType] = useState<'all' | ReportInputType>('all');
   const [creating, setCreating] = useState(false);
 
@@ -55,7 +68,7 @@ export default function ReportsPage() {
       ) : (
         <div className="space-y-3">
           {list.map((r, i) => (
-            <article key={r.id} className="rise rounded-3xl border bg-card p-4 md:p-5" style={{ animationDelay: `${i * 30}ms` }} data-testid={`card-report-${r.id}`}>
+            <article key={r.id} className={cn('rise rounded-3xl border bg-card p-4 md:p-5', r.id === focusId && 'border-2 border-accent ring-4 ring-accent/20')} style={{ animationDelay: `${i * 30}ms` }} data-testid={`card-report-${r.id}`}>
               <div className="flex flex-wrap items-start gap-3">
                 <div className={cn('flex h-12 w-12 items-center justify-center rounded-2xl', r.type === 'misplaced' ? 'bg-accent/15 text-accent' : 'bg-[hsl(199_60%_45%/0.15)] text-[hsl(199_65%_30%)]')}>
                   {r.type === 'misplaced' ? <MapPinOff className="h-6 w-6" /> : <Droplets className="h-6 w-6" />}

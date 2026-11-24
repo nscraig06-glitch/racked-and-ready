@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation } from 'wouter';
+import { useLocation, useSearch } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import { useGetBoard, getGetBoardQueryKey, useManageShift, type Staff } from '@workspace/api-client-react';
 import { Search, UserPlus, LogOut, Lock, Bell, Tablet } from 'lucide-react';
@@ -15,6 +15,12 @@ import { CleaningReminder } from '@/components/task-ops';
 import { RequestBagDialog, RangeOnlyDialog } from '@/components/request-bag';
 import { ImportFlow } from '@/pages/tee-sheet';
 import { useWorkspace, isSupervisor } from '@/hooks/use-workspace';
+import { BagRoomMapView } from '@/pages/bag-room-map';
+import { RackedAiView } from '@/pages/racked-ai';
+import { parseHref } from '@/lib/intel';
+
+type KioskTab = 'pull' | 'clean' | 'tee' | 'map' | 'ai';
+const TAB_LABEL: Record<KioskTab, string> = { pull: 'Pull & stage', clean: 'Clean & rack', tee: 'Tee sheet', map: 'Bag map', ai: 'Alerts' };
 
 const STICK_MS = 60_000;
 const IDLE_MS = 120_000;
@@ -54,8 +60,13 @@ export default function KioskPage() {
   const shift = useManageShift();
   const date = todayISO();
   const board = useGetBoard({ date }, { query: { queryKey: getGetBoardQueryKey({ date }), refetchInterval: 5000 } });
-  const [tab, setTab] = useState<'pull' | 'clean' | 'tee'>('pull');
-  const [q, setQ] = useState('');
+  const search = useSearch();
+  const [tab, setTab] = useState<KioskTab>(() => {
+    const v = new URLSearchParams(search).get('view');
+    return v === 'map' ? 'map' : v === 'ai' ? 'ai' : v === 'cleaning' ? 'clean' : 'pull';
+  });
+  const [mapSlot, setMapSlot] = useState<string | null>(() => new URLSearchParams(search).get('slot'));
+  const [q, setQ] = useState(() => { const p = new URLSearchParams(search); return p.get('bagId') ?? p.get('q') ?? ''; });
   const [selAt, setSelAt] = useState<number | null>(null);
   const [now, setNow] = useState(Date.now());
   const [checkIn, setCheckIn] = useState<Staff | 'pick' | null>(null);
@@ -79,6 +90,7 @@ export default function KioskPage() {
       lastAct.current = Date.now();
       setTab('pull');
       setQ('');
+      setMapSlot(null);
       setCheckIn(null);
       setExitOpen(false);
       setPin('');
@@ -99,8 +111,19 @@ export default function KioskPage() {
     const s = q.trim().toLowerCase();
     return sortTasks(tasks ?? [])
       .filter((t) => (tab === 'pull' ? ['to_pull', 'pulled', 'staged', 'on_course'].includes(t.status) : ['returned', 'cleaned'].includes(t.status)))
-      .filter((t) => !s || `${t.name} ${t.slot}`.toLowerCase().includes(s));
+      .filter((t) => !s || `${t.name} ${t.slot} ${t.bagId} ${t.memberNumber}`.toLowerCase().includes(s));
   }, [tasks, tab, q]);
+
+  /** Kiosk keeps every link inside its own controlled tabs; nothing escapes to privileged pages. */
+  const onLink = (href: string) => {
+    const { path, params } = parseHref(href);
+    if (path === '/bag-room-map') { setMapSlot(params.get('slot')); setTab('map'); }
+    else if (path === '/pull-list' || (path === '/kiosk' && params.get('view') === 'board')) { setTab('pull'); setQ(params.get('bagId') ?? params.get('q') ?? ''); }
+    else if (path === '/cleaning' || (path === '/kiosk' && params.get('view') === 'cleaning')) { setTab('clean'); setQ(params.get('bagId') ?? params.get('q') ?? ''); }
+    else if (path === '/racked-ai') setTab('ai');
+    else toast({ title: 'Ask a supervisor', description: 'Reports and the registry are managed on a supervisor device. The map shows both slots.' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   if (ws.isLoading) return <div className="p-8"><ListSkeleton /></div>;
   if (ws.isError || !ws.data) return <div className="p-8"><ErrorPanel error={ws.error} onRetry={() => ws.refetch()} /></div>;
@@ -179,14 +202,14 @@ export default function KioskPage() {
           </button>
         )}
         <div className="flex flex-col gap-3 md:flex-row">
-          <div className="grid flex-1 grid-cols-3 gap-2">
-            {(['pull', 'clean', 'tee'] as const).map((t) => (
-              <button key={t} type="button" onClick={() => setTab(t)} className={cn('min-h-16 rounded-2xl border-2 font-display text-xl font-bold', tab === t ? 'border-primary bg-primary text-primary-foreground' : 'bg-card')} data-testid={`kiosk-tab-${t}`}>
-                {t === 'pull' ? 'Pull & stage' : t === 'clean' ? 'Clean & rack' : 'Tee sheet'}
+          <div className="grid flex-1 grid-cols-3 gap-2 sm:grid-cols-5">
+            {(['pull', 'clean', 'tee', 'map', 'ai'] as const).map((t) => (
+              <button key={t} type="button" onClick={() => setTab(t)} className={cn('min-h-16 rounded-2xl border-2 font-display text-lg font-bold md:text-xl', tab === t ? 'border-primary bg-primary text-primary-foreground' : 'bg-card')} data-testid={`kiosk-tab-${t}`}>
+                {TAB_LABEL[t]}
               </button>
             ))}
           </div>
-          <div className="relative md:w-80">
+          <div className={cn('relative md:w-80', (tab === 'map' || tab === 'ai') && 'hidden')}>
             <Search className="absolute left-4 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground" />
             <Input className="h-16 pl-12 text-lg" placeholder="Name or slot" value={q} onChange={(e) => setQ(e.target.value)} data-testid="input-kiosk-search" />
           </div>
@@ -195,7 +218,11 @@ export default function KioskPage() {
         </div>
         {tab === 'clean' && <CleaningReminder />}
         {!selected && !w.demo && <div className="rounded-2xl border-2 border-dashed p-4 text-center font-semibold text-muted-foreground">Tap your tile above before updating bags.</div>}
-        {tab === 'tee' ? (
+        {tab === 'map' ? (
+          <BagRoomMapView embedded onLink={onLink} initialSlot={mapSlot} />
+        ) : tab === 'ai' ? (
+          <RackedAiView embedded onLink={onLink} />
+        ) : tab === 'tee' ? (
           <div data-testid="kiosk-tee-sheet">
             <p className="mb-3 text-sm font-semibold text-muted-foreground">Upload today's tee sheet as a standard CSV. Your name is recorded on the version.</p>
             <ImportFlow date={date} csvOnly onDone={() => { setTab('pull'); toast({ title: 'Tee sheet updated' }); }} />

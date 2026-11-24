@@ -34,6 +34,10 @@ A responsive, shared backshop operations app for preparing, cleaning, and puttin
 
 The app includes the tee-time ordered pull list, CSV/Excel/paste import preview and changes, manual tee entries, bag registry, requests, cleaning and slot-confirmed racking, misplaced and cleaning reports, activity, settings, staff phone access, and shared-tablet kiosk mode.
 
+Intelligent operations adds supervisor Analytics, rules-based Racked AI and a registry-backed Bag room map with versioned layout drafts/publishing. Kiosk Map/Alerts stay within controlled task surfaces. See `docs/intelligent-operations.md` for metric definitions, API/data boundaries, demo instructions, files and verification commands.
+
+Operational evidence, alert metadata and map layouts are additive optional JSONB fields; no relational schema migration is required. New source writes and structured evidence commit atomically. Missing history and unknown physical location must remain explicit. No external LLM is configured or required.
+
 At `/`, visitors see a labeled fictional demo isolated from real-club data. Sign in or create an account to set up the live club workspace. No default real staff PINs or club access codes are seeded.
 
 ## Verification

@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearch } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import { useGetBags, getGetBagsQueryKey, useSaveBags, type Bag, type BagInput } from '@workspace/api-client-react';
 import { Search, Plus, Upload, Pencil, Archive, RotateCcw, MapPin, Home } from 'lucide-react';
@@ -21,7 +22,9 @@ export default function RegistryPage() {
   const save = useSaveBags();
   const qc = useQueryClient();
   const { toast } = useToast();
-  const [q, setQ] = useState('');
+  const search = useSearch();
+  const [q, setQ] = useState(() => new URLSearchParams(search).get('q') ?? '');
+  useEffect(() => { const qq = new URLSearchParams(search).get('q'); if (qq) setQ(qq); }, [search]);
   const [showInactive, setShowInactive] = useState(false);
   const [onlyHome, setOnlyHome] = useState(false);
   const [edit, setEdit] = useState<BagInput | null>(null);

@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearch } from 'wouter';
 import { useGetBoard, getGetBoardQueryKey, useGetBags, getGetBagsQueryKey } from '@workspace/api-client-react';
 import { Sparkles, MoonStar, Home } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -15,6 +16,16 @@ export default function CleaningPage() {
   const [date, setDate] = useDateParam();
   const board = useGetBoard({ date }, { query: { queryKey: getGetBoardQueryKey({ date }), refetchInterval: 5000 } });
   const [tab, setTab] = useState<Tab>('returned');
+  const search = useSearch();
+  const [focusQ, setFocusQ] = useState(() => new URLSearchParams(search).get('q') ?? '');
+  // Deep links: /cleaning?date=YYYY-MM-DD&q=slot-name-or-bag focus the bag on its correct date.
+  useEffect(() => {
+    const p = new URLSearchParams(search);
+    const d = p.get('date');
+    if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) setDate(d);
+    const qq = p.get('q');
+    if (qq) setFocusQ(qq);
+  }, [search, setDate]);
   const bags = useGetBags({ query: { queryKey: getGetBagsQueryKey(), refetchInterval: 5000 } });
   const home = useMemo(() => (bags.data ?? []).filter((b) => b.takenHome).sort((a, b) => a.name.localeCompare(b.name)), [bags.data]);
   const [sel, setSel] = useState<Set<string>>(new Set());
@@ -28,7 +39,16 @@ export default function CleaningPage() {
       eod: all.filter((t) => t.status !== 'racked' && t.status !== 'taken_home' && !(t.cancelled && t.status === 'to_pull')),
     };
   }, [tasks]);
-  const list = tab === 'home' ? [] : groups[tab];
+  const fq = focusQ.trim().toLowerCase();
+  const match = (t: { name: string; slot: string; bagId: string; memberNumber: string }) => !fq || `${t.name} ${t.slot} ${t.bagId} ${t.memberNumber}`.toLowerCase().includes(fq);
+  useEffect(() => {
+    if (!fq || !tasks) return;
+    if (groups.returned.some(match)) setTab('returned');
+    else if (groups.cleaned.some(match)) setTab('cleaned');
+    else if (groups.eod.some(match)) setTab('eod');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fq, tasks]);
+  const list = tab === 'home' ? [] : groups[tab].filter(match);
   const count = (t: Tab) => (t === 'home' ? home.length : groups[t].length);
 
   const tabs: { id: Tab; label: string; hint: string }[] = [
@@ -44,6 +64,12 @@ export default function CleaningPage() {
         <DateNav date={date} onChange={setDate} />
       </PageHeader>
       <div className="mb-5"><CleaningReminder /></div>
+      {fq && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border-2 border-accent bg-accent/10 p-3" data-testid="banner-focus">
+          <span className="font-semibold">Showing bags matching "{focusQ}"</span>
+          <button type="button" onClick={() => setFocusQ('')} className="min-h-11 rounded-xl border bg-card px-4 text-sm font-bold" data-testid="button-clear-focus">Show all</button>
+        </div>
+      )}
       <div className="mb-5 grid grid-cols-2 gap-2 md:grid-cols-4">
         {tabs.map((t) => (
           <button

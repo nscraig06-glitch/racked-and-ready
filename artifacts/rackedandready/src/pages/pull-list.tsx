@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useGetBoard, getGetBoardQueryKey, type BagStatus } from '@workspace/api-client-react';
 import { Search, Bell, BellOff, ClipboardList, X, ArrowDownUp, Ban } from 'lucide-react';
-import { Link } from 'wouter';
+import { Link, useSearch } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -20,9 +20,18 @@ export function useDateParam() {
 
 export default function PullListPage() {
   const [date, setDate] = useDateParam();
+  const search = useSearch();
   const board = useGetBoard({ date }, { query: { queryKey: getGetBoardQueryKey({ date }), refetchInterval: 5000 } });
   const ops = useTaskOps();
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(() => new URLSearchParams(search).get('q') ?? '');
+  // Deep links (alerts, map) can focus a bag on its correct date: /pull-list?date=YYYY-MM-DD&q=slot-or-name
+  useEffect(() => {
+    const p = new URLSearchParams(search);
+    const d = p.get('date');
+    if (d && /^\d{4}-\d{2}-\d{2}$/.test(d)) setDate(d);
+    const qq = p.get('q');
+    if (qq) { setQ(qq); setShowRacked(true); }
+  }, [search, setDate]);
   const [status, setStatus] = useState<BagStatus | 'all'>('all');
   const [next2h, setNext2h] = useState(false);
   const [showRacked, setShowRacked] = useState(false);

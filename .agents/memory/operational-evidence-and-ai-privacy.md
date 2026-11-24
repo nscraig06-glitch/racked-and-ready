@@ -6,6 +6,8 @@ Historical operational metrics must disclose missing or partial evidence. Do not
 
 Assigned storage is not proof of physical occupancy. Distinguish the registry's assigned slot, last recorded workflow stage, explicitly confirmed actual location, and unverified whereabouts.
 
+Legacy display defaults are not recorded evidence. Resolving a misplaced report does not, by itself, confirm that the bag was physically put back in its assigned slot.
+
 **Why:** The Intelligent Operations brief explicitly requires defensible reporting and warns against interpreting registry assignments or missing status updates as proof of physical bag location.
 
 **How to apply:** Preserve old records, collect reliable structured events prospectively, and label unavailable metrics and unverified locations rather than guessing.

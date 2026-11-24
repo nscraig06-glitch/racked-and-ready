@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:intelligence-http": "esbuild src/lib/intelligence-http.test.ts --bundle --platform=node --format=cjs --external:pg --external:@clerk/express --outfile=/tmp/rr-intelligence-http.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-intelligence-http.cjs",
+    "test:intelligence": "esbuild src/lib/intelligence.test.ts --bundle --platform=node --format=cjs --external:pg --external:@clerk/express --outfile=/tmp/rr-intelligence-test.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-intelligence-test.cjs",
     "dev": "export NODE_ENV=development && pnpm run build && pnpm run start",
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",

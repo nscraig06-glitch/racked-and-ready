@@ -3,7 +3,7 @@ import { ClerkProvider, SignIn, SignUp, useAuth, useClerk } from '@clerk/react';
 import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
-import { Redirect, Route, Switch, useLocation, Router as WouterRouter } from 'wouter';
+import { Redirect, Route, Switch, useLocation, useSearch, Router as WouterRouter } from 'wouter';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -16,6 +16,9 @@ import ReportsPage from '@/pages/reports';
 import ActivityPage from '@/pages/activity';
 import SettingsPage from '@/pages/settings';
 import KioskPage from '@/pages/kiosk';
+import AnalyticsPage from '@/pages/analytics';
+import RackedAiPage from '@/pages/racked-ai';
+import BagRoomMapPage from '@/pages/bag-room-map';
 import { AuthFrame, NoAccess, SetupPage, StaffSignInPage } from '@/pages/access';
 import { AppShell } from '@/components/app-shell';
 import { TaskOpsProvider } from '@/components/task-ops';
@@ -158,8 +161,19 @@ function WorkspaceGate({ children }: { children: ReactNode }) {
 function Ops({ page: Page, kiosk }: { page: ComponentType; kiosk?: boolean }) {
   const { data: ws } = useWorkspace();
   const { isSignedIn } = useAuth();
+  const [loc] = useLocation();
+  const search = useSearch();
   if (ws?.needsSetup) return isSignedIn ? <Redirect to="/setup" /> : <Redirect to="/sign-in" />;
-  if (!kiosk && ws?.kiosk && !ws.demo) return <Redirect to="/kiosk" />;
+  if (!kiosk && ws?.kiosk && !ws.demo) {
+    // Controlled kiosk entry points: map and alerts open inside the kiosk, everything else returns to it.
+    const slot = new URLSearchParams(search).get('slot');
+    if (loc === '/bag-room-map') return <Redirect to={`/kiosk?view=map${slot ? `&slot=${encodeURIComponent(slot)}` : ''}`} />;
+    if (loc === '/racked-ai') return <Redirect to="/kiosk?view=ai" />;
+    const focus = new URLSearchParams(search).get('q');
+    if ((loc === '/pull-list' || loc === '/cleaning') && focus)
+      return <Redirect to={`/kiosk?view=${loc === '/cleaning' ? 'cleaning' : 'board'}&q=${encodeURIComponent(focus)}`} />;
+    return <Redirect to="/kiosk" />;
+  }
   if (kiosk) return <Page />;
   return (
     <AppShell>
@@ -202,6 +216,9 @@ const ReportsRoute = page(ReportsPage);
 const ActivityRoute = page(ActivityPage);
 const SettingsRoute = page(SettingsPage);
 const KioskRoute = page(KioskPage, true);
+const AnalyticsRoute = page(AnalyticsPage);
+const AiRoute = page(RackedAiPage);
+const MapRoute = page(BagRoomMapPage);
 
 function RoutedErrorBoundary({ children }: { children: ReactNode }) {
   const [location] = useLocation();
@@ -209,7 +226,7 @@ function RoutedErrorBoundary({ children }: { children: ReactNode }) {
     const titles: Record<string, string> = {
       "/": "Pull list", "/pull-list": "Pull list", "/cleaning": "Clean & rack",
       "/tee-sheet": "Tee sheet", "/registry": "Bag registry", "/reports": "Reports",
-      "/activity": "Activity", "/settings": "Settings", "/kiosk": "Bag room kiosk",
+      "/activity": "Activity", "/settings": "Settings", "/analytics": "Club analytics", "/racked-ai": "Racked AI", "/bag-room-map": "Bag room map", "/kiosk": "Bag room kiosk",
       "/setup": "Set up your club", "/staff-sign-in": "Staff sign-in",
       "/sign-in": "Sign in", "/sign-up": "Create your club",
     };
@@ -236,6 +253,9 @@ function AppRoutes() {
                 <Route path="/reports" component={ReportsRoute} />
                 <Route path="/activity" component={ActivityRoute} />
                 <Route path="/settings" component={SettingsRoute} />
+                <Route path="/analytics" component={AnalyticsRoute} />
+                <Route path="/racked-ai" component={AiRoute} />
+                <Route path="/bag-room-map" component={MapRoute} />
                 <Route path="/kiosk" component={KioskRoute} />
                 <Route path="/staff-sign-in" component={StaffSignInPage} />
                 <Route path="/setup" component={Setup} />

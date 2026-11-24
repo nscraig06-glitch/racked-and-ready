@@ -2,8 +2,11 @@ import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypt
 import type { Request, Response } from "express";
 import { clerkClient, getAuth } from "@clerk/express";
 import { pool } from "@workspace/db";
+import { ChangeTaskStatusBody } from "@workspace/api-zod";
 import type { Context, Session, Staff, State } from "./operation-types";
 import { demoState, emptyState, now, uid } from "./operation-seed";
+import { captureEvidence } from "./operational-evidence";
+import { reconcileAlerts } from "./operational-alerts";
 
 export class OperationError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -112,14 +115,16 @@ export async function withContext<T>(req: Request, res: Response,
       session.selectedStaffId = "";
     }
     if (clerkId) session.userId = `clerk:${clerkId}`;
-    await client.query("INSERT INTO club_operations(id,data) VALUES($1,$2) ON CONFLICT(id) DO NOTHING",
-      [namespace, JSON.stringify(demo ? demoState() : emptyState())]);
-    const row = await client.query("SELECT data FROM club_operations WHERE id=$1 FOR UPDATE", [namespace]);
-    const state = row.rows[0].data as State;
-    for (const bag of state.bags) {
-      bag.stagingPreference ??= "On Rack";
-      bag.takenHome ??= bag.currentStatus === "taken_home";
+    let row = await client.query("SELECT data FROM club_operations WHERE id=$1 FOR UPDATE", [namespace]);
+    if (!row.rows.length) {
+      await client.query("INSERT INTO club_operations(id,data) VALUES($1,$2) ON CONFLICT(id) DO NOTHING",
+        [namespace, JSON.stringify(demo ? demoState(namespace) : emptyState())]);
+      row = await client.query("SELECT data FROM club_operations WHERE id=$1 FOR UPDATE", [namespace]);
     }
+    const state = row.rows[0].data as State;
+    const passive = ["GET", "HEAD", "OPTIONS"].includes(req.method) ||
+      ["/intelligence/questions", "/intelligence/briefing"].includes(req.path);
+    const before = passive ? undefined : structuredClone(state);
     let current: Staff | undefined;
     if (clerkId) {
       current = state.staff.find(s => s.clerkId === clerkId && s.active);
@@ -145,6 +150,12 @@ export async function withContext<T>(req: Request, res: Response,
     let result: T;
     try {
       result = await run(ctx);
+      if (before && req.path !== "/demo/reset") {
+        // Only the validated status route may supply transition/override metadata.
+        // Extra fields on imports, requests or AI calls must never reclassify history.
+        captureEvidence(ctx, before, req.path === "/tasks/status" ? ChangeTaskStatusBody.parse(req.body) : {});
+        reconcileAlerts(ctx.state, before);
+      }
     } catch (error) {
       // PIN attempt counters/lockouts must survive validation errors.
       if (error instanceof OperationError && (error.status === 401 || error.status === 429)) {

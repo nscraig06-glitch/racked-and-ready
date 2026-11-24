@@ -1,0 +1,16 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "9EGcS3z0n3PD8ML3vAU3d"
+uri = "file://docs/intelligent-operations.md"
+type = "text"
+title = "Intelligent operations implementation guide"
+description = "Features, changed files, data and API details, executed checks, known limits, and demonstration steps."
+logical_id = "9b4962eb-020d-40c1-9f10-b818d975eaa8"
+content_hash = "sha256:4e6a7d8ed08406eb1c2d898e63bea77590e2c42377d3fd55ff024f8845b9d71b"
+size = 13895
+mtime_ms = 1795538911729
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:876cc4f9-c297-43ee-8abf-f8c4eab9c47f/9b4962eb-020d-40c1-9f10-b818d975eaa8/37912eb6-b687-495a-84a8-59ebc377354a"
+storage_version_token = "1795538942312019"
+content_type = "text/markdown"

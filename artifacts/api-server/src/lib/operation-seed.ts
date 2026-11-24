@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { State, Staff, Task } from "./operation-types";
+import { enrichIntelligenceDemo } from "./intelligence-demo";
 
 export const today = () => new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit",
@@ -14,7 +15,7 @@ export function emptyState(): State {
     imports: [], reports: [], activity: [],
   };
 }
-export function demoState(): State {
+export function demoState(namespace = "demo"): State {
   const state = emptyState();
   state.clubName = "Bearspaw Country Club";
   const names = ["Alex Morgan", "Jamie Chen", "Sam Taylor", "Riley Brooks"];
@@ -79,5 +80,7 @@ export function demoState(): State {
     slot: "C-072", foundSlot: "C-074", date: today(), note: "Found two slots over during the morning check.",
     reportedBy: "Jamie Chen", reportedAt: now(), linkedStaff: "Sam Taylor", linkedAt: now(), resolved: false,
   });
+  enrichIntelligenceDemo(state);
+  for (const event of state.evidence!.events) event.namespace = namespace;
   return state;
 }
