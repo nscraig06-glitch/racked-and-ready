@@ -54,7 +54,7 @@ export function groupTasks(tasks: BagTask[], eodFirst = false): TaskGroup[] {
   return out;
 }
 
-export type SlotTaskGroup = { key: string; label: string; tasks: BagTask[] };
+export type SlotTaskGroup = { key: string; label: string; kind: 'pinned' | 'tee'; tasks: BagTask[] };
 export type SlotTaskSection = {
   key: 'numbered-slots' | 'lettered-slots';
   label: string;
@@ -74,7 +74,9 @@ export function groupTasksBySlot(
     sectionTasks: BagTask[],
   ): SlotTaskSection => {
     const byTime = new Map<string, BagTask[]>();
-    for (const task of sectionTasks) {
+    const pinned = sectionTasks.filter(isPinned).sort((a, b) => minutesOf(a.teeTime) - minutesOf(b.teeTime));
+    const teeTimeTasks = sectionTasks.filter((task) => !isPinned(task));
+    for (const task of teeTimeTasks) {
       const time = task.teeTime || '';
       byTime.set(time, [...(byTime.get(time) ?? []), task]);
     }
@@ -85,11 +87,15 @@ export function groupTasksBySlot(
       key,
       label,
       tasks: sectionTasks,
-      groups: teeTimes.map((time, index) => ({
-        key: `${key}-tee-${index}`,
-        label: time ? `${fmtTime(time)} foursome` : 'No tee time',
-        tasks: byTime.get(time)!.sort((a, b) => a.name.localeCompare(b.name)),
-      })),
+      groups: [
+        ...(pinned.length ? [{ key: `${key}-pinned`, label: 'Requested now', kind: 'pinned' as const, tasks: pinned }] : []),
+        ...teeTimes.map((time, index) => ({
+          key: `${key}-tee-${index}`,
+          label: time ? `${fmtTime(time)} foursome` : 'No tee time',
+          kind: 'tee' as const,
+          tasks: byTime.get(time)!.sort((a, b) => a.name.localeCompare(b.name)),
+        })),
+      ],
     };
   };
 

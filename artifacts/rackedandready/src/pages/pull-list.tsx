@@ -19,9 +19,19 @@ const PULL_SORT_KEY = 'rr-pull-list-sort';
 function readPullSort(): PullSort {
   try {
     const saved = localStorage.getItem(PULL_SORT_KEY);
-    return saved === 'numbered' || saved === 'lettered' ? saved : 'tee-time';
+    if (saved === 'numbered' || saved === 'Number Bags' || saved === 'Numbered Bags') return 'numbered';
+    if (saved === 'lettered' || saved === 'Letter Bags' || saved === 'Lettered Bags') return 'lettered';
+    return 'tee-time';
   } catch {
     return 'tee-time';
+  }
+}
+
+function readEodFirst(): boolean {
+  try {
+    return localStorage.getItem('rr-eod-first') === '1';
+  } catch {
+    return false;
   }
 }
 
@@ -48,8 +58,14 @@ export default function PullListPage() {
   const [status, setStatus] = useState<BagStatus | 'all'>('all');
   const [next2h, setNext2h] = useState(false);
   const [showRacked, setShowRacked] = useState(false);
-  const [eodFirst, setEodFirst] = useState(() => localStorage.getItem('rr-eod-first') === '1');
-  useEffect(() => localStorage.setItem('rr-eod-first', eodFirst ? '1' : '0'), [eodFirst]);
+  const [eodFirst, setEodFirst] = useState(readEodFirst);
+  useEffect(() => {
+    try {
+      localStorage.setItem('rr-eod-first', eodFirst ? '1' : '0');
+    } catch {
+      // Keep tee-time ordering usable if this browser blocks local storage.
+    }
+  }, [eodFirst]);
   const [pullSort, setPullSort] = useState<PullSort>(readPullSort);
   useEffect(() => {
     try {
@@ -208,8 +224,8 @@ export default function PullListPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="tee-time">Tee time</SelectItem>
-                <SelectItem value="numbered">Numbered Bags</SelectItem>
-                <SelectItem value="lettered">Lettered Bags</SelectItem>
+                <SelectItem value="numbered">Number Bags</SelectItem>
+                <SelectItem value="lettered">Letter Bags</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -249,8 +265,8 @@ export default function PullListPage() {
                 <div className="space-y-5 pt-2">
                   {section.groups.map((group) => (
                     <div key={group.key} data-testid={`group-${group.key}`}>
-                      <div className="mb-2 flex items-center gap-3 border-b border-primary/15 pb-1">
-                        <h3 className="font-display text-base font-extrabold uppercase tracking-wide">{group.label}</h3>
+                      <div className={cn('mb-2 flex items-center gap-3 border-b pb-1', group.kind === 'pinned' ? 'border-accent' : 'border-primary/15')}>
+                        <h3 className={cn('font-display text-base font-extrabold uppercase tracking-wide', group.kind === 'pinned' && 'text-accent')}>{group.label}</h3>
                         <span className="font-mono text-sm font-semibold text-muted-foreground">· {group.tasks.length} {group.tasks.length === 1 ? 'player' : 'players'}</span>
                         <button
                           type="button"
