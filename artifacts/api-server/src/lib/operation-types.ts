@@ -24,6 +24,7 @@ export type State = {
   storageMap?: LayoutState;
   intelligence?: IntelligenceState;
   appearance?: { primaryColor: string; accentColor: string };
+  nameAliases?: Record<string, string | null>;
   clubName: string;
   accessHash: string;
   cleaningStandard: string;

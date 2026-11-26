@@ -40,7 +40,7 @@ export default function CleaningPage() {
     };
   }, [tasks]);
   const fq = focusQ.trim().toLowerCase();
-  const match = (t: { name: string; slot: string; bagId: string; memberNumber: string }) => !fq || `${t.name} ${t.slot} ${t.bagId} ${t.memberNumber}`.toLowerCase().includes(fq);
+  const match = (t: { name: string; slot: string; description?: string }) => !fq || `${t.name} ${t.slot} ${t.description ?? ''}`.toLowerCase().includes(fq);
   useEffect(() => {
     if (!fq || !tasks) return;
     if (groups.returned.some(match)) setTab('returned');

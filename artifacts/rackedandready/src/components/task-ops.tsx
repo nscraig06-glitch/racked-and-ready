@@ -189,7 +189,6 @@ export function TaskOpsProvider({ children }: { children: ReactNode }) {
                 <DialogTitle className="font-display text-3xl font-extrabold">{rackTask.name}</DialogTitle>
                 <DialogDescription className="text-base text-foreground/80">
                   {rackTask.description || 'No bag description on file'}
-                  {rackTask.memberNumber && <span className="ml-2 font-mono text-sm text-muted-foreground">#{rackTask.memberNumber}</span>}
                 </DialogDescription>
               </DialogHeader>
               <div className="dimple-bg flex flex-col items-center gap-2 rounded-2xl border bg-secondary/50 py-6">

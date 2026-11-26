@@ -13,7 +13,8 @@ export interface BagTask {
   id: string;
   bagId: string;
   name: string;
-  memberNumber: string;
+  /** @nullable */
+  memberNumber?: string | null;
   slot: string;
   description: string;
   date: string;

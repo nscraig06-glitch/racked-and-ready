@@ -418,7 +418,7 @@ export const GetBagRoomResponse = zod.object({
   "areaId": zod.string(),
   "bagId": zod.string(),
   "name": zod.string(),
-  "memberNumber": zod.string(),
+  "memberNumber": zod.string().nullish(),
   "description": zod.string(),
   "status": zod.string(),
   "location": zod.string(),
@@ -525,7 +525,7 @@ export const SearchBagRoomResponseItem = zod.object({
   "areaId": zod.string(),
   "bagId": zod.string(),
   "name": zod.string(),
-  "memberNumber": zod.string(),
+  "memberNumber": zod.string().nullish(),
   "description": zod.string(),
   "status": zod.string(),
   "location": zod.string(),
@@ -562,7 +562,7 @@ export const GetBagRoomSlotResponse = zod.object({
   "areaId": zod.string(),
   "bagId": zod.string(),
   "name": zod.string(),
-  "memberNumber": zod.string(),
+  "memberNumber": zod.string().nullish(),
   "description": zod.string(),
   "status": zod.string(),
   "location": zod.string(),
@@ -688,7 +688,7 @@ export const GetBoardResponse = zod.object({
   "id": zod.string(),
   "bagId": zod.string(),
   "name": zod.string(),
-  "memberNumber": zod.string(),
+  "memberNumber": zod.string().nullish(),
   "slot": zod.string(),
   "description": zod.string(),
   "date": zod.string(),
@@ -781,7 +781,7 @@ export const CheckInBagResponse = zod.object({
 export const GetBagsResponseItem = zod.object({
   "id": zod.string(),
   "name": zod.string(),
-  "memberNumber": zod.string(),
+  "memberNumber": zod.string().nullish(),
   "slot": zod.string(),
   "description": zod.string(),
   "active": zod.boolean(),
@@ -801,9 +801,9 @@ export const SaveBagsBody = zod.object({
   "bags": zod.array(zod.object({
   "id": zod.string().optional(),
   "name": zod.string().min(1),
-  "memberNumber": zod.string(),
+  "memberNumber": zod.string().nullish(),
   "slot": zod.string().min(1),
-  "description": zod.string(),
+  "description": zod.string().optional(),
   "active": zod.boolean(),
   "stagingPreference": zod.enum(['Cart', 'Push Cart', 'On Rack']).optional()
 }))
@@ -825,7 +825,7 @@ export const PreviewImportBody = zod.object({
   "rows": zod.array(zod.object({
   "playerName": zod.string(),
   "teeTime": zod.string(),
-  "memberNumber": zod.string().optional(),
+  "memberNumber": zod.string().nullish(),
   "bagId": zod.string().optional(),
   "skip": zod.boolean().optional()
 })).max(previewImportBodyRowsMax),
@@ -837,7 +837,7 @@ export const PreviewImportResponse = zod.object({
   "rows": zod.array(zod.object({
   "playerName": zod.string(),
   "teeTime": zod.string(),
-  "memberNumber": zod.string(),
+  "memberNumber": zod.string().nullish(),
   "bagId": zod.string(),
   "confidence": zod.enum(['exact', 'name', 'ambiguous', 'none']),
   "slot": zod.string(),
@@ -845,7 +845,7 @@ export const PreviewImportResponse = zod.object({
   "candidates": zod.array(zod.object({
   "id": zod.string(),
   "name": zod.string(),
-  "memberNumber": zod.string(),
+  "memberNumber": zod.string().nullish(),
   "slot": zod.string(),
   "description": zod.string(),
   "active": zod.boolean(),
@@ -924,7 +924,7 @@ export const CommitImportBody = zod.object({
   "rows": zod.array(zod.object({
   "playerName": zod.string(),
   "teeTime": zod.string(),
-  "memberNumber": zod.string().optional(),
+  "memberNumber": zod.string().nullish(),
   "bagId": zod.string().optional(),
   "skip": zod.boolean().optional()
 })).max(commitImportBodyRowsMax),

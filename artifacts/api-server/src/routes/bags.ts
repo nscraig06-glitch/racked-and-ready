@@ -1,7 +1,7 @@
 import { Router } from "express";
 import * as V from "@workspace/api-zod";
 import { endpoint, success } from "./operation-helpers";
-import { actor, assert, log, readAccess, supervisor, verifyPin } from "../lib/operation-store";
+import { actor, assert, log, readAccess, redactMemberNumbers, supervisor, verifyPin } from "../lib/operation-store";
 import type { z } from "zod";
 import { now, today, uid } from "../lib/operation-seed";
 import { parseTime, taskForBag, validDate } from "../lib/tee-import";
@@ -48,10 +48,11 @@ export function boardFor(ctx: Context, query: unknown) {
     lastImportAt: latest?.importedAt ?? "", importVersion: latest?.version ?? 0,
   };
 }
-router.get("/board", endpoint(null, V.GetBoardResponse, (ctx, _body, req) => boardFor(ctx, req.query)));
+router.get("/board", endpoint(null, V.GetBoardResponse, (ctx, _body, req) =>
+  redactMemberNumbers(ctx, boardFor(ctx, req.query))));
 router.get("/bags", endpoint(null, V.GetBagsResponse, ctx => {
   readAccess(ctx);
-  return ctx.state.bags.map(b => currentBag(ctx.state, b));
+  return redactMemberNumbers(ctx, ctx.state.bags.map(b => currentBag(ctx.state, b)));
 }));
 router.post("/bags/check-in", endpoint(V.CheckInBagBody, V.CheckInBagResponse, (ctx, input) => {
   const staff = actor(ctx);
@@ -72,7 +73,10 @@ router.post("/bags", endpoint(V.SaveBagsBody, V.SaveBagsResponse, (ctx, input) =
   for (const item of input.bags) {
     const index = next.findIndex(b => b.id === item.id);
     assert(!item.id || index >= 0, "Bag not found.", 404);
-    const bag = { ...(index >= 0 ? next[index] : {}), ...item, id: item.id || uid(),
+    const previous = index >= 0 ? next[index] : undefined;
+    const bag = { ...(previous ?? {}), ...item, id: item.id || uid(),
+      memberNumber: item.memberNumber === undefined ? previous?.memberNumber ?? "" : item.memberNumber?.trim() ?? "",
+      description: item.description?.trim() ?? previous?.description ?? "",
       name: item.name.trim(), slot: item.slot.trim().toUpperCase(), stagingPreference: item.stagingPreference || next[index]?.stagingPreference || "On Rack" as const };
     assert(bag.name && bag.slot, "Name and storage slot are required.");
     if (index >= 0) next[index] = bag;

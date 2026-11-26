@@ -33,7 +33,7 @@ function SlotDetails({ label, fallback, onClose, onLink, onJump }: { label: stri
           {s.bagId ? (
             <div>
               <div className="font-display text-2xl font-extrabold leading-tight" data-testid="text-slot-member">{s.name}</div>
-              <div className="text-sm text-muted-foreground">{s.memberNumber && `#${s.memberNumber} · `}{s.description || 'No description'}</div>
+              <div className="text-sm text-muted-foreground">{s.description || 'No description'}</div>
             </div>
           ) : <p className="text-muted-foreground">No registry bag is assigned to this slot.</p>}
           <dl className="grid grid-cols-2 gap-3 text-sm">

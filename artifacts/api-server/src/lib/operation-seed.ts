@@ -12,7 +12,7 @@ export function emptyState(): State {
     clubName: "", accessHash: "",
     cleaningStandard: "Clean club faces and grooves, wipe grips, and wipe the bag exterior before racking.",
     pinEveryAction: false, columnMapping: {}, staff: [], bags: [], tasks: [],
-    imports: [], reports: [], activity: [],
+    imports: [], reports: [], activity: [], nameAliases: {},
   };
 }
 export function demoState(namespace = "demo"): State {

@@ -18,7 +18,7 @@ export function BagPicker({ value, onChange, autoFocus }: { value: Bag | null; o
     const s = q.trim().toLowerCase();
     const list = (bags.data ?? []).filter((b) => b.active && !b.takenHome);
     if (!s) return list.slice(0, 6);
-    return list.filter((b) => `${b.name} ${b.memberNumber} ${b.slot} ${b.description}`.toLowerCase().includes(s)).slice(0, 8);
+    return list.filter((b) => `${b.name} ${b.slot} ${b.description}`.toLowerCase().includes(s)).slice(0, 8);
   }, [q, bags.data]);
 
   if (value)
@@ -37,7 +37,7 @@ export function BagPicker({ value, onChange, autoFocus }: { value: Bag | null; o
     <div className="space-y-2">
       <div className="relative">
         <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-        <Input autoFocus={autoFocus} className="h-12 pl-10 text-base" placeholder="Name, member # or slot" value={q} onChange={(e) => setQ(e.target.value)} data-testid="input-bag-search" />
+        <Input autoFocus={autoFocus} className="h-12 pl-10 text-base" placeholder="Name, slot or description" value={q} onChange={(e) => setQ(e.target.value)} data-testid="input-bag-search" />
       </div>
       {bags.isError && <InlineError error={bags.error} />}
       <div className="max-h-64 space-y-1.5 overflow-y-auto">

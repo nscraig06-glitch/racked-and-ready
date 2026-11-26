@@ -8,14 +8,17 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { STAGING_CHOICES, invalidateAll, parseDelimited, stageLabel, type StagingChoice } from '@/lib/ops';
+import { STAGING_CHOICES, invalidateAll, matchRegistryBag, parseDelimited, stageLabel, type StagingChoice } from '@/lib/ops';
 import { CheckInButton } from '@/components/request-bag';
 import { EmptyState, ErrorPanel, InlineError, ListSkeleton, PageHeader, SlotTag } from '@/components/kit';
 
 const blank: BagInput = { name: '', memberNumber: '', slot: '', description: '', active: true, stagingPreference: 'On Rack' };
+const CREATE_NEW_BAG = '__create_new_bag__';
+type RegistryImportRow = BagInput & { matchState: 'new' | 'matched' | 'ambiguous'; candidates: Bag[] };
 
 export default function RegistryPage() {
   const bags = useGetBags({ query: { queryKey: getGetBagsQueryKey(), refetchInterval: 5000 } });
@@ -102,10 +105,10 @@ export default function RegistryPage() {
             <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); persist([{ ...edit, name: edit.name.trim(), slot: edit.slot.trim() }], 'Bag saved', () => setEdit(null)); }}>
               <div className="space-y-1.5"><Label>Member name</Label><Input required className="h-12 text-base" value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} data-testid="input-bag-name" /></div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5"><Label>Member #</Label><Input className="h-12 text-base" value={edit.memberNumber} onChange={(e) => setEdit({ ...edit, memberNumber: e.target.value })} data-testid="input-bag-member" /></div>
+                <div className="space-y-1.5"><Label>Member # (optional)</Label><Input className="h-12 text-base" value={edit.memberNumber ?? ''} onChange={(e) => setEdit({ ...edit, memberNumber: e.target.value })} data-testid="input-bag-member" /></div>
                 <div className="space-y-1.5"><Label>Slot</Label><Input required className="h-12 font-mono text-lg" value={edit.slot} onChange={(e) => setEdit({ ...edit, slot: e.target.value })} data-testid="input-bag-slot" /></div>
               </div>
-              <div className="space-y-1.5"><Label>Description</Label><Input className="h-12 text-base" placeholder="Black Titleist stand bag, red headcovers" value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} data-testid="input-bag-description" /></div>
+              <div className="space-y-1.5"><Label>Description (optional)</Label><Input className="h-12 text-base" placeholder="Black Titleist stand bag, red headcovers" value={edit.description ?? ''} onChange={(e) => setEdit({ ...edit, description: e.target.value })} data-testid="input-bag-description" /></div>
               <div className="space-y-1.5">
                 <Label>Default staging</Label>
                 <div className="grid grid-cols-3 gap-2">
@@ -129,36 +132,52 @@ export default function RegistryPage() {
 
 function BulkDialog({ open, onOpenChange, existing, onSave, pending, error }: { open: boolean; onOpenChange: (o: boolean) => void; existing: Bag[]; onSave: (b: BagInput[]) => void; pending: boolean; error: unknown }) {
   const [text, setText] = useState('');
-  const parsed = useMemo(() => {
+  const [choices, setChoices] = useState<Record<number, string>>({});
+  useEffect(() => setChoices({}), [text]);
+  const parsed = useMemo<RegistryImportRow[]>(() => {
     const rows = parseDelimited(text);
     if (rows.length < 2) return [];
     const h = rows[0].map((x) => x.toLowerCase());
     const col = (...w: string[]) => h.findIndex((x) => w.some((y) => x.includes(y)));
     const [n, m, s, d, a, p] = [col('name'), col('member', 'number', '#'), col('slot', 'rack', 'location'), col('desc'), col('active'), col('staging', 'preference', 'pref')];
     if (n < 0 || s < 0) return [];
-    return rows.slice(1).map((r): BagInput => {
-      const memberNumber = m >= 0 ? r[m] ?? '' : '';
-      const match = existing.find((b) => (memberNumber && b.memberNumber === memberNumber) || (!memberNumber && b.name.toLowerCase() === (r[n] ?? '').toLowerCase()));
+    return rows.slice(1).map((r): RegistryImportRow => {
+      const memberNumber = m >= 0 ? String(r[m] ?? '').trim() : '';
+      const name = String(r[n] ?? '').trim();
+      const slot = String(r[s] ?? '').trim();
+      const match = matchRegistryBag(name, slot, memberNumber, existing);
+      const matchedBag = match.bag;
       const prefRaw = p >= 0 ? (r[p] ?? '').trim().toLowerCase().replace(/[^a-z]/g, '') : '';
-      const pref = STAGING_CHOICES.find((c) => c.toLowerCase().replace(/[^a-z]/g, '') === prefRaw) ?? match?.stagingPreference as StagingChoice | undefined;
+      const pref = STAGING_CHOICES.find((c) => c.toLowerCase().replace(/[^a-z]/g, '') === prefRaw) ?? matchedBag?.stagingPreference as StagingChoice | undefined;
       return {
         ...(pref ? { stagingPreference: pref } : {}),
-        id: match?.id,
-        name: r[n] ?? '',
-        memberNumber,
-        slot: r[s] ?? '',
-        description: d >= 0 ? r[d] ?? '' : '',
+        ...(matchedBag?.id ? { id: matchedBag.id } : {}),
+        ...(memberNumber ? { memberNumber } : {}),
+        name,
+        slot,
+        ...(d >= 0 ? { description: r[d] ?? '' } : matchedBag?.description !== undefined ? { description: matchedBag.description } : {}),
         active: a >= 0 ? !/^(no|false|0|inactive)$/i.test(r[a] ?? '') : true,
+        matchState: match.candidates.length ? 'ambiguous' : matchedBag ? 'matched' : 'new',
+        candidates: match.candidates,
       };
     }).filter((b) => b.name && b.slot);
   }, [text, existing]);
+  const validChoice = (row: RegistryImportRow, choice: string | undefined) =>
+    choice === CREATE_NEW_BAG || !!choice && row.candidates.some((candidate) => candidate.id === choice);
+  const unresolved = parsed.some((row, i) => row.matchState === 'ambiguous' && !validChoice(row, choices[i]));
+  const toSave = () => parsed.map((row, i) => {
+    const { matchState, candidates, ...item } = row;
+    if (matchState !== 'ambiguous') return item;
+    const choice = choices[i];
+    return choice === CREATE_NEW_BAG ? item : { ...item, id: choice };
+  });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl rounded-3xl" data-testid="dialog-bulk">
         <DialogHeader>
           <DialogTitle className="font-display text-3xl font-extrabold">Bulk import bags</DialogTitle>
-          <DialogDescription>Columns: name, member number, slot, description, active and staging (Cart, Push Cart, On Rack) optional. Existing members update in place; active = no deactivates.</DialogDescription>
+          <DialogDescription>Name and slot are required. Member number, description, active and staging (Cart, Push Cart, On Rack) are optional. Existing bags update in place; active = no deactivates.</DialogDescription>
         </DialogHeader>
         <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 border-dashed font-semibold">
           <Upload className="h-5 w-5" /> Choose CSV file
@@ -167,15 +186,39 @@ function BulkDialog({ open, onOpenChange, existing, onSave, pending, error }: { 
         <Textarea className="min-h-36 font-mono text-sm" placeholder={'name,member number,slot,description\n"Okafor, Dele",2210,B-07,Navy Ping cart bag'} value={text} onChange={(e) => setText(e.target.value)} data-testid="input-bulk-text" />
         <div className="max-h-48 overflow-y-auto rounded-xl border">
           {parsed.length === 0 ? <p className="p-4 text-center text-muted-foreground">{text ? 'Need at least name and slot columns.' : 'Preview appears here.'}</p> : parsed.map((b, i) => (
-            <div key={i} className="flex items-center gap-3 border-b px-3 py-2 last:border-0">
-              <span className="w-16 font-mono font-bold">{b.slot}</span>
-              <span className="flex-1 font-semibold">{b.name}</span>
-              <span className={cn('rounded-full px-2 py-0.5 text-xs font-bold uppercase', b.id ? 'bg-primary/10 text-primary' : 'bg-[hsl(172_45%_35%/0.15)] text-[hsl(172_55%_22%)]')}>{b.id ? (b.active ? 'Update' : 'Deactivate') : 'New'}</span>
+            <div key={i} className="space-y-2 border-b px-3 py-2 last:border-0">
+              <div className="flex items-center gap-3">
+                <span className="w-16 shrink-0 font-mono font-bold">{b.slot}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-semibold">{b.name}</div>
+                  <div className="truncate text-sm text-muted-foreground">{b.description || 'No description'}</div>
+                </div>
+                <span className={cn('rounded-full px-2 py-0.5 text-xs font-bold uppercase', b.matchState === 'ambiguous' ? 'bg-[hsl(46_95%_58%)] text-primary' : b.id ? 'bg-primary/10 text-primary' : 'bg-[hsl(172_45%_35%/0.15)] text-[hsl(172_55%_22%)]')}>
+                  {b.matchState === 'ambiguous' ? 'Confirm match' : b.id ? (b.active ? 'Update' : 'Deactivate') : 'New'}
+                </span>
+              </div>
+              {b.matchState === 'ambiguous' && (
+                <div className="space-y-2 rounded-xl border bg-background p-3">
+                  <p className="text-sm font-semibold">More than one stored bag matches this name. Confirm the correct bag or create a new record.</p>
+                  <Select value={validChoice(b, choices[i]) ? choices[i] : ''} onValueChange={(value) => setChoices((current) => ({ ...current, [i]: value }))}>
+                    <SelectTrigger className="h-12 text-base" data-testid={`select-registry-match-${i}`}><SelectValue placeholder="Choose a matching bag" /></SelectTrigger>
+                    <SelectContent>
+                      {b.candidates.map((candidate) => (
+                        <SelectItem key={candidate.id} value={candidate.id}>
+                          {candidate.name} · {candidate.slot}{candidate.description ? ` · ${candidate.description}` : ''}{candidate.memberNumber ? ` · #${candidate.memberNumber}` : ''}
+                        </SelectItem>
+                      ))}
+                      <SelectItem value={CREATE_NEW_BAG}>Create a new bag</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
             </div>
           ))}
         </div>
         <InlineError error={error} />
-        <Button size="lg" disabled={!parsed.length || pending} onClick={() => onSave(parsed)} data-testid="button-save-bulk">{pending ? 'Saving...' : `Save ${parsed.length} bags`}</Button>
+        {unresolved && <p className="text-sm font-semibold text-accent">Confirm every possible match before saving.</p>}
+        <Button size="lg" disabled={!parsed.length || unresolved || pending} onClick={() => onSave(toSave())} data-testid="button-save-bulk">{pending ? 'Saving...' : `Save ${parsed.length} bags`}</Button>
       </DialogContent>
     </Dialog>
   );

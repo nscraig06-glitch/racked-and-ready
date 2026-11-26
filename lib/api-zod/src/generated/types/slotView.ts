@@ -16,7 +16,8 @@ export interface SlotView {
   areaId: string;
   bagId: string;
   name: string;
-  memberNumber: string;
+  /** @nullable */
+  memberNumber?: string | null;
   description: string;
   status: string;
   location: string;

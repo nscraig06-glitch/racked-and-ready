@@ -111,7 +111,7 @@ export default function KioskPage() {
     const s = q.trim().toLowerCase();
     return sortTasks(tasks ?? [])
       .filter((t) => (tab === 'pull' ? ['to_pull', 'pulled', 'staged', 'on_course'].includes(t.status) : ['returned', 'cleaned'].includes(t.status)))
-      .filter((t) => !s || `${t.name} ${t.slot} ${t.bagId} ${t.memberNumber}`.toLowerCase().includes(s));
+      .filter((t) => !s || `${t.name} ${t.slot} ${t.description}`.toLowerCase().includes(s));
   }, [tasks, tab, q]);
 
   /** Kiosk keeps every link inside its own controlled tabs; nothing escapes to privileged pages. */
@@ -211,7 +211,7 @@ export default function KioskPage() {
           </div>
           <div className={cn('relative md:w-80', (tab === 'map' || tab === 'ai') && 'hidden')}>
             <Search className="absolute left-4 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground" />
-            <Input className="h-16 pl-12 text-lg" placeholder="Name or slot" value={q} onChange={(e) => setQ(e.target.value)} data-testid="input-kiosk-search" />
+            <Input className="h-16 pl-12 text-lg" placeholder="Name, slot or description" value={q} onChange={(e) => setQ(e.target.value)} data-testid="input-kiosk-search" />
           </div>
           <RangeOnlyDialog date={date} trigger={<Button size="lg" variant="secondary" className="h-16" data-testid="button-kiosk-range">Range only</Button>} />
           <RequestBagDialog date={date} trigger={<Button size="lg" className="h-16 bg-accent border-accent text-accent-foreground" data-testid="button-kiosk-request">Request bag</Button>} />

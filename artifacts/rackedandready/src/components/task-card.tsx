@@ -105,7 +105,6 @@ export function TaskCard({
       <div className="min-w-0 flex-1 basis-40">
         <div className="flex flex-wrap items-center gap-2">
           <span className={cn('font-display font-bold', big ? 'text-2xl' : 'text-lg')} data-testid={`text-name-${task.id}`}>{task.name}</span>
-          {task.memberNumber && <span className="font-mono text-sm text-muted-foreground">#{task.memberNumber}</span>}
           {cancelled && <span className="flex items-center gap-1 rounded-md bg-accent px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide text-accent-foreground" data-testid={`badge-cancelled-${task.id}`}><Ban className="h-3 w-3" /> Cancelled</span>}
           {isRange && <span className="rounded-md bg-[hsl(140_40%_38%)] px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide text-[hsl(42_45%_97%)]" data-testid={`badge-range-${task.id}`}>Range only</span>}
           {recent && changeFlags.map((f) => (

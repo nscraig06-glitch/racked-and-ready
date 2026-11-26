@@ -63,6 +63,20 @@ export function actor(ctx: Context): Staff {
 export function readAccess(ctx: Context) {
   assert(ctx.demo || ctx.session.kiosk || ctx.actor?.active, "Sign in to continue.", 401);
 }
+export function canViewMemberNumbers(ctx: Context) {
+  return !!ctx.actor && ctx.actor.role !== "staff" && !ctx.session.kiosk && (ctx.demo || !!ctx.clerkId);
+}
+export function redactMemberNumbers<T>(ctx: Context, value: T): T {
+  if (canViewMemberNumbers(ctx)) return value;
+  const redact = (item: unknown): unknown => {
+    if (Array.isArray(item)) return item.map(redact);
+    if (!item || typeof item !== "object") return item;
+    return Object.fromEntries(Object.entries(item)
+      .filter(([key]) => key !== "memberNumber")
+      .map(([key, child]) => [key, redact(child)]));
+  };
+  return redact(value) as T;
+}
 export function log(ctx: Context, action: string, details: string, bagId = "", status = "", device = "") {
   const user = actor(ctx);
   ctx.state.activity.push({

@@ -107,7 +107,7 @@ export default function PullListPage() {
     return sortTasks(tasks ?? []).filter((t) => {
       if (status !== 'all' && t.status !== status) return false;
       if (status === 'all' && !showRacked && (t.status === 'racked' || t.status === 'taken_home')) return false;
-      if (s && !`${t.name} ${t.slot} ${t.memberNumber}`.toLowerCase().includes(s)) return false;
+      if (s && !`${t.name} ${t.slot} ${t.description}`.toLowerCase().includes(s)) return false;
       if (next2h) {
         const m = minutesOf(t.teeTime);
         if (!(m >= now - 15 && m <= now + 120) && !(t.source === 'request' && t.status === 'to_pull') && t.source !== 'range_only' && !t.recentChange) return false;
@@ -186,7 +186,7 @@ export default function PullListPage() {
         <div className="flex flex-col gap-2 md:flex-row">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-            <Input className="h-12 pl-10 text-base" placeholder="Search name or slot" value={q} onChange={(e) => setQ(e.target.value)} data-testid="input-search" />
+            <Input className="h-12 pl-10 text-base" placeholder="Search name, slot or description" value={q} onChange={(e) => setQ(e.target.value)} data-testid="input-search" />
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => setNext2h(!next2h)} className={cn('min-h-12 rounded-xl border px-4 font-semibold', next2h && 'border-primary bg-primary text-primary-foreground')} data-testid="toggle-next2h">

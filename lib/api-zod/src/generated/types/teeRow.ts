@@ -9,7 +9,8 @@
 export interface TeeRow {
   playerName: string;
   teeTime: string;
-  memberNumber?: string;
+  /** @nullable */
+  memberNumber?: string | null;
   bagId?: string;
   skip?: boolean;
 }

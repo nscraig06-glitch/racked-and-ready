@@ -11,10 +11,11 @@ export interface BagInput {
   id?: string;
   /** @minLength 1 */
   name: string;
-  memberNumber: string;
+  /** @nullable */
+  memberNumber?: string | null;
   /** @minLength 1 */
   slot: string;
-  description: string;
+  description?: string;
   active: boolean;
   stagingPreference?: BagInputStagingPreference;
 }

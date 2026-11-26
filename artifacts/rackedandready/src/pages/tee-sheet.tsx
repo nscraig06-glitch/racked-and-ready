@@ -46,21 +46,21 @@ function guess(headers: string[], saved: Record<string, string>): Record<string,
   return out;
 }
 
-function CsvGuide() {
+function CsvGuide({ staffOnly = false }: { staffOnly?: boolean }) {
   return (
     <div className="rise rounded-3xl border bg-card p-5 md:col-span-2" data-testid="panel-csv-guide">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">Standard CSV format</div>
-          <code className="mt-1 block rounded-lg bg-secondary px-3 py-2 font-mono text-base font-semibold" data-testid="text-csv-headers">{CSV_HEADERS}</code>
+          <code className="mt-1 block rounded-lg bg-secondary px-3 py-2 font-mono text-base font-semibold" data-testid="text-csv-headers">{staffOnly ? 'player_name,tee_time' : CSV_HEADERS}</code>
         </div>
-        <Button variant="secondary" onClick={downloadCsvTemplate} data-testid="button-download-template"><Download /> Download Sample CSV Template</Button>
+        <Button variant="secondary" onClick={() => downloadCsvTemplate(!staffOnly)} data-testid="button-download-template"><Download /> Download Sample CSV Template</Button>
       </div>
       <ul className="mt-3 grid gap-1 text-sm text-muted-foreground md:grid-cols-2">
         <li><b className="text-foreground">player_name</b> required. Names with commas go in quotes: "Okafor, Dele".</li>
         <li><b className="text-foreground">tee_time</b> required. 07:30, 7:30, 7:30 AM, 1:15 PM or 13:15.</li>
-        <li><b className="text-foreground">member_number</b> optional, but gives the surest bag match. Leave blank if unknown.</li>
-        <li>Headers like Player, Name, Time, Member # also work. Excel-saved files (BOM, Windows line endings) are fine.</li>
+        {!staffOnly && <li><b className="text-foreground">member_number</b> optional; it can help match a bag. Leave blank if unknown.</li>}
+        <li>{staffOnly ? 'Headers like Player, Name, and Time also work. Excel-saved CSV files are accepted.' : 'Headers like Player, Name, Time, Member # also work. Excel-saved files (BOM, Windows line endings) are fine.'}</li>
       </ul>
     </div>
   );
@@ -188,7 +188,7 @@ export function ImportFlow({ date, onDone, csvOnly }: { date: string; onDone: ()
             Read pasted rows
           </Button>
         </div>}
-        <CsvGuide />
+        <CsvGuide staffOnly={csvOnly} />
         {parseErr && <div className="md:col-span-2"><InlineError error={new Error(parseErr)} /></div>}
       </div>
     );
@@ -200,15 +200,15 @@ export function ImportFlow({ date, onDone, csvOnly }: { date: string; onDone: ()
           <h2 className="font-display text-2xl font-bold">Match your columns</h2>
           <Button variant="ghost" onClick={() => setTable(null)}>Start over</Button>
         </div>
-        <div className="grid gap-3 md:grid-cols-3">
-          {FIELDS.map((f) => (
+        <div className={cn('grid gap-3', csvOnly ? 'md:grid-cols-2' : 'md:grid-cols-3')}>
+          {FIELDS.filter((f) => !csvOnly || f.key !== 'memberNumber').map((f) => (
             <div key={f.key} className="space-y-1.5">
               <Label>{f.label}{f.required && ' *'}</Label>
               <Select value={mapping[f.key] ?? NONE} onValueChange={(v) => setMapping((m) => { const n = { ...m }; if (v === NONE) delete n[f.key]; else n[f.key] = v; return n; })}>
                 <SelectTrigger className="h-12 text-base" data-testid={`select-map-${f.key}`}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NONE}>Not in file</SelectItem>
-                  {table.headers.map((h, i) => h && <SelectItem key={i} value={h}>{h}</SelectItem>)}
+                  {table.headers.map((h, i) => h && (!csvOnly || h !== mapping.memberNumber) && <SelectItem key={i} value={h}>{h}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -333,7 +333,7 @@ function PreviewCommit({ date, source, baseRows, columnMapping, onDone }: { date
                       {r.slot ? <SlotTag slot={r.slot} /> : <span className="rounded-lg bg-muted px-3 py-2 text-sm font-semibold text-muted-foreground">No bag</span>}
                       <span className="min-w-32 flex-1 font-display text-lg font-bold">{r.playerName}</span>
                       <span className={cn('rounded-full px-2.5 py-1 text-xs font-bold uppercase tracking-wider', r.confidence === 'exact' ? 'bg-[hsl(172_45%_35%/0.15)] text-[hsl(172_55%_22%)]' : r.confidence === 'name' ? 'bg-primary/10 text-primary' : r.confidence === 'ambiguous' ? 'bg-[hsl(46_95%_58%)] text-primary' : 'bg-muted text-muted-foreground')}>
-                        {r.confidence === 'exact' ? 'Member # match' : r.confidence === 'name' ? 'Name match' : r.confidence === 'ambiguous' ? 'Pick bag' : 'No match'}
+                        {r.confidence === 'exact' ? 'Confirmed match' : r.confidence === 'name' ? 'Name match' : r.confidence === 'ambiguous' ? 'Pick bag' : 'No match'}
                       </span>
                     </>
                   )}
@@ -341,7 +341,7 @@ function PreviewCommit({ date, source, baseRows, columnMapping, onDone }: { date
                     <Select value={e.bagId ?? ''} onValueChange={(v) => upd(i, { bagId: v })}>
                       <SelectTrigger className="h-12 w-full text-base md:w-72" data-testid={`select-candidate-${i}`}><SelectValue placeholder="Which bag?" /></SelectTrigger>
                       <SelectContent>
-                        {r.candidates.map((c) => <SelectItem key={c.id} value={c.id}>{c.slot} &middot; {c.name} {c.memberNumber && `#${c.memberNumber}`}</SelectItem>)}
+                        {r.candidates.map((c) => <SelectItem key={c.id} value={c.id}>{c.slot} &middot; {c.name}{c.description ? ` · ${c.description}` : ''}{c.memberNumber ? ` · #${c.memberNumber}` : ''}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   )}

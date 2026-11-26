@@ -30,6 +30,37 @@ export function isPinned(t: BagTask) {
   return t.source === 'request' && t.status === 'to_pull' && !t.cancelled;
 }
 
+export function normalizeMemberName(value: string): string {
+  let text = value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  if (text.includes(',')) {
+    const [last, ...first] = text.split(',');
+    text = `${first.join(' ')} ${last}`;
+  }
+  return text.replace(/\b(jr|sr|ii|iii|iv)\b\.?/g, '').replace(/[^a-z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
+}
+
+export type RegistryBagCandidate = { id: string; name: string; slot: string; memberNumber?: string | null };
+export function matchRegistryBag<T extends RegistryBagCandidate>(
+  name: string, slot: string, memberNumber: string, existing: T[],
+): { bag: T | undefined; candidates: T[] } {
+  const memberMatches = memberNumber
+    ? existing.filter((bag) => bag.memberNumber?.trim() && bag.memberNumber.trim() === memberNumber) : [];
+  if (memberMatches.length === 1) return { bag: memberMatches[0], candidates: [] };
+
+  const nameKey = normalizeMemberName(name);
+  const slotKey = slot.trim().toUpperCase();
+  const nameAndSlot = existing.filter((bag) =>
+    normalizeMemberName(bag.name) === nameKey && bag.slot.trim().toUpperCase() === slotKey);
+  if (nameAndSlot.length === 1) return { bag: nameAndSlot[0], candidates: [] };
+  if (nameAndSlot.length > 1) return { bag: undefined, candidates: nameAndSlot };
+
+  const sameName = existing.filter((bag) => normalizeMemberName(bag.name) === nameKey);
+  if (sameName.length === 1) return { bag: sameName[0], candidates: [] };
+  if (sameName.length > 1) return { bag: undefined, candidates: sameName };
+  if (memberMatches.length > 1) return { bag: undefined, candidates: memberMatches };
+  return { bag: undefined, candidates: [] };
+}
+
 export type TaskGroup = { key: string; kind: 'pinned' | 'tee' | 'range'; label: string; time?: string; tasks: BagTask[] };
 
 /** Pinned requests first, then tee-time groups (reversible for EOD), then Range Only. No size cap. */
@@ -121,9 +152,15 @@ export const CSV_TEMPLATE = [
   'Priya Valdez,07:40,3318',
   'Teddy "T-Bone" Lusk,1:15 PM,',
 ].join('\r\n') + '\r\n';
+const STAFF_CSV_TEMPLATE = [
+  'player_name,tee_time',
+  'Harlan Webb,07:30',
+  '"Okafor, Dele",7:30 AM',
+  'Marisol Tate,7:30',
+].join('\r\n') + '\r\n';
 
-export function downloadCsvTemplate() {
-  const blob = new Blob([CSV_TEMPLATE], { type: 'text/csv;charset=utf-8' });
+export function downloadCsvTemplate(includeMemberNumber = true) {
+  const blob = new Blob([includeMemberNumber ? CSV_TEMPLATE : STAFF_CSV_TEMPLATE], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;

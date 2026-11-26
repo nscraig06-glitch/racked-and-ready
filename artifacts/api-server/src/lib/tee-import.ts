@@ -20,6 +20,40 @@ export function normalizeName(value: string) {
   }
   return text.replace(/\b(jr|sr|ii|iii|iv)\b\.?/g, "").replace(/[^a-z0-9\s]/g, "").replace(/\s+/g, " ").trim();
 }
+const nicknameGroups = [
+  ["mike", "michael"], ["bob", "robert"], ["bill", "william"], ["liz", "elizabeth"],
+  ["tom", "thomas"], ["jim", "james"], ["dan", "daniel"], ["dave", "david"],
+  ["chris", "christopher"], ["andy", "andrew"], ["rick", "richard"], ["pat", "patricia"],
+  ["matt", "matthew"], ["joe", "joseph"], ["steve", "steven", "stephen"],
+  ["ben", "benjamin"], ["tony", "anthony"],
+];
+function editDistance(a: string, b: string): number {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let previous = row[0]!;
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const old = row[j]!;
+      row[j] = Math.min(row[j]! + 1, row[j - 1]! + 1, previous + (a[i - 1] === b[j - 1] ? 0 : 1));
+      previous = old;
+    }
+  }
+  return row[b.length]!;
+}
+function similarity(a: string, b: string) {
+  if (!a || !b) return 0;
+  return 1 - editDistance(a, b) / Math.max(a.length, b.length);
+}
+function areCloseNames(a: string, b: string) {
+  const left = normalizeName(a).split(" ");
+  const right = normalizeName(b).split(" ");
+  if (left.length < 2 || right.length < 2) return false;
+  const firstA = left[0]!, firstB = right[0]!;
+  const nicknamesMatch = nicknameGroups.some(group => group.includes(firstA) && group.includes(firstB));
+  const firstClose = nicknamesMatch || similarity(firstA, firstB) >= 0.68;
+  const lastClose = similarity(left.at(-1)!, right.at(-1)!) >= 0.78;
+  return firstClose && lastClose;
+}
 export function parseTime(value: string): string {
   const text = value.trim();
   if (/^\d+(\.\d+)?$/.test(text) && Number(text) >= 0 && Number(text) < 1) {
@@ -35,6 +69,21 @@ export function parseTime(value: string): string {
   return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 }
 const identity = (r: Preview["rows"][number]) => r.bagId || `guest:${normalizeName(r.playerName)}`;
+function resolveSingleBagId(state: State, row: Input["rows"][number]) {
+  const bags = state.bags.filter(b => b.active);
+  if (row.bagId && bags.some(b => b.id === row.bagId)) return row.bagId;
+  if (row.memberNumber?.trim()) {
+    const numbered = bags.filter(b => b.memberNumber?.trim() === row.memberNumber?.trim());
+    if (numbered.length === 1) return numbered[0]!.id;
+    if (numbered.length > 1) return "";
+  }
+  const eligibleBags = row.memberNumber?.trim() ? bags.filter(b => !b.memberNumber?.trim()) : bags;
+  const key = normalizeName(row.playerName);
+  const alias = key ? state.nameAliases?.[key] : undefined;
+  if (alias && eligibleBags.some(b => b.id === alias)) return alias;
+  const named = eligibleBags.filter(b => normalizeName(b.name) === key);
+  return named.length === 1 ? named[0]!.id : "";
+}
 export function preview(state: State, input: Input): Preview {
   validDate(input.date);
   const bags = state.bags.filter(b => b.active);
@@ -44,31 +93,41 @@ export function preview(state: State, input: Input): Preview {
   let inputRows = input.rows;
   if (input.source === "manual" && previous) {
     const incomingNames = new Set(input.rows.map(r => normalizeName(r.playerName)));
-    const incomingNumbers = new Set(input.rows.map(r => r.memberNumber).filter(Boolean));
-    const incomingBags = new Set(input.rows.map(r => r.bagId).filter(Boolean));
+    const incomingBags = new Set(input.rows.map(r => resolveSingleBagId(state, r)).filter(Boolean));
     inputRows = [...previous.rows.filter(r => !r.skip && !incomingNames.has(normalizeName(r.playerName)) &&
-      !incomingNumbers.has(r.memberNumber) && !incomingBags.has(r.bagId)), ...input.rows];
+      !incomingBags.has(r.bagId)), ...input.rows];
   }
   const seen = new Set<string>();
   const rows: Preview["rows"] = inputRows.map(row => {
     const time = parseTime(row.teeTime);
     let candidates = row.bagId ? bags.filter(b => b.id === row.bagId) : [];
     let confidence: Preview["rows"][number]["confidence"] = candidates.length ? "exact" : "none";
+    let usedAlias = false;
+    let matchedByNumber = false;
     if (!candidates.length && row.memberNumber?.trim()) {
-      candidates = bags.filter(b => b.memberNumber && b.memberNumber === row.memberNumber?.trim());
-      if (candidates.length) confidence = "exact";
+      candidates = bags.filter(b => b.memberNumber?.trim() && b.memberNumber.trim() === row.memberNumber?.trim());
+      if (candidates.length) { confidence = "exact"; matchedByNumber = true; }
+    }
+    const eligibleBags = row.memberNumber?.trim() && !matchedByNumber
+      ? bags.filter(b => !b.memberNumber?.trim()) : bags;
+    if (!candidates.length) {
+      const key = normalizeName(row.playerName);
+      const aliasId = key ? state.nameAliases?.[key] : undefined;
+      if (aliasId) candidates = eligibleBags.filter(b => b.id === aliasId);
+      if (candidates.length) { confidence = "name"; usedAlias = true; }
     }
     if (!candidates.length) {
-      candidates = bags.filter(b => normalizeName(b.name) === normalizeName(row.playerName));
+      const key = normalizeName(row.playerName);
+      candidates = eligibleBags.filter(b => normalizeName(b.name) === key);
       if (candidates.length) confidence = "name";
+    }
+    if (!row.bagId && !matchedByNumber && !usedAlias && candidates.length > 0) {
+      const similar = eligibleBags.filter(b => !candidates.some(candidate => candidate.id === b.id) && areCloseNames(row.playerName, b.name));
+      if (similar.length) { candidates = [...candidates, ...similar]; confidence = "ambiguous"; }
     }
     // Near-name matches are always explicit choices, never automatic.
     if (!candidates.length && normalizeName(row.playerName)) {
-      const parts = normalizeName(row.playerName).split(" ");
-      const near = bags.filter(b => {
-        const name = normalizeName(b.name).split(" ");
-        return parts.length > 1 && parts.at(-1) === name.at(-1) && parts[0]?.[0] === name[0]?.[0];
-      });
+      const near = eligibleBags.filter(b => areCloseNames(row.playerName, b.name));
       if (near.length) { candidates = near; confidence = "ambiguous"; }
     }
     if (candidates.length > 1) confidence = "ambiguous";
@@ -129,6 +188,17 @@ export function commit(ctx: Context, input: Input) {
   }
   for (const row of result.rows.filter(r => r.bagId && !r.skip)) {
     if (state.bags.some(b => b.id === row.bagId && isTakenHome(b))) continue;
+    const normalized = normalizeName(row.playerName);
+    if (normalized) {
+      const sameNameBags = state.bags.filter(b => b.active && normalizeName(b.name) === normalized);
+      state.nameAliases ??= {};
+      if (sameNameBags.length > 1) {
+        state.nameAliases[normalized] = null;
+      } else {
+        if (!Object.hasOwn(state.nameAliases, normalized)) state.nameAliases[normalized] = row.bagId;
+        else if (state.nameAliases[normalized] !== row.bagId) state.nameAliases[normalized] = null;
+      }
+    }
     let task = state.tasks.filter(t => t.bagId === row.bagId && t.date === input.date && t.status !== "taken_home")
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
     if (!task) {

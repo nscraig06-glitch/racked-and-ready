@@ -11,7 +11,8 @@ import type { PreviewRowConfidence } from './previewRowConfidence';
 export interface PreviewRow {
   playerName: string;
   teeTime: string;
-  memberNumber: string;
+  /** @nullable */
+  memberNumber?: string | null;
   bagId: string;
   confidence: PreviewRowConfidence;
   slot: string;

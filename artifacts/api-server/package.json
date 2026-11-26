@@ -11,7 +11,8 @@
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:appearance": "esbuild src/lib/appearance.test.ts --bundle --platform=node --format=cjs --external:pg --external:@clerk/express --outfile=/tmp/rr-appearance-test.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-appearance-test.cjs",
-    "test:workflows": "esbuild src/lib/bag-workflow.test.ts --bundle --platform=node --format=cjs --external:pg --external:@clerk/express --outfile=/tmp/rr-workflow-test.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-workflow-test.cjs"
+    "test:workflows": "esbuild src/lib/bag-workflow.test.ts --bundle --platform=node --format=cjs --external:pg --external:@clerk/express --outfile=/tmp/rr-workflow-test.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-workflow-test.cjs",
+    "test:member-number-import": "esbuild src/lib/member-number-import.test.ts --bundle --platform=node --format=cjs --external:pg --external:@clerk/express --outfile=/tmp/rr-member-number-import-test.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-member-number-import-test.cjs"
   },
   "dependencies": {
     "@clerk/express": "^2.1.87",

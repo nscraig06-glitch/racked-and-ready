@@ -1,7 +1,7 @@
 import { Router } from "express";
 import * as V from "@workspace/api-zod";
 import { endpoint, success } from "./operation-helpers";
-import { actor, assert, log, readAccess, supervisor, withContext } from "../lib/operation-store";
+import { actor, assert, canViewMemberNumbers, log, readAccess, redactMemberNumbers, supervisor, withContext } from "../lib/operation-store";
 import { analytics, analyticsCsv, analyticsFilters } from "../lib/club-analytics";
 import { alertBoard } from "../lib/operational-alerts";
 import { assistantReply, limitAssistant } from "../lib/racked-assistant";
@@ -45,7 +45,7 @@ router.post("/intelligence/preferences", endpoint(V.SaveIntelligencePreferencesB
 }));
 router.get("/bag-room/layout", endpoint(null, V.GetBagRoomResponse, ctx => {
   readAccess(ctx);
-  return bagRoom(ctx.state, !ctx.session.kiosk && ctx.actor?.role !== "staff" && (ctx.demo || !!ctx.clerkId));
+  return redactMemberNumbers(ctx, bagRoom(ctx.state, !ctx.session.kiosk && ctx.actor?.role !== "staff" && (ctx.demo || !!ctx.clerkId)));
 }));
 router.put("/bag-room/layout/draft", endpoint(V.SaveBagRoomDraftBody, V.SaveBagRoomDraftResponse, (ctx, input) => {
   supervisor(ctx);
@@ -70,13 +70,16 @@ router.get("/bag-room/search", endpoint(null, V.SearchBagRoomResponse, (ctx, _in
   readAccess(ctx); const { q } = V.SearchBagRoomQueryParams.parse(req.query);
   assert(q.length <= 100, "Search must be 100 characters or fewer.");
   const term = q.trim().toLowerCase();
-  return mapSlots(ctx.state).filter(s => [s.label, s.name, s.memberNumber, s.description, s.rackName].some(v => v.toLowerCase().includes(term))).slice(0, 100);
+  const slots = mapSlots(ctx.state).filter(s =>
+    [s.label, s.name, s.description, s.rackName, ...(canViewMemberNumbers(ctx) ? [s.memberNumber ?? ""] : [])]
+      .some(v => v.toLowerCase().includes(term))).slice(0, 100);
+  return redactMemberNumbers(ctx, slots);
 }));
 router.get("/bag-room/slot", endpoint(null, V.GetBagRoomSlotResponse, (ctx, _input, req) => {
   readAccess(ctx); const { slot } = V.GetBagRoomSlotQueryParams.parse(req.query);
   assert(slot.length <= 40, "Invalid slot.");
   const item = mapSlots(ctx.state).find(s => s.label === normalizeSlot(slot));
-  assert(item, "Slot not found.", 404); return item;
+  assert(item, "Slot not found.", 404); return redactMemberNumbers(ctx, item);
 }));
 router.post("/demo/reset", endpoint(V.ResetOperationsDemoBody, V.ResetOperationsDemoResponse, (ctx, input) => {
   assert(ctx.demo && ctx.session.namespace.startsWith("demo:"), "Only this fictional demo can be reset.", 403);

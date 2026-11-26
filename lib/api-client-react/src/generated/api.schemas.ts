@@ -254,7 +254,8 @@ export interface SlotView {
   areaId: string;
   bagId: string;
   name: string;
-  memberNumber: string;
+  /** @nullable */
+  memberNumber?: string | null;
   description: string;
   status: string;
   location: string;
@@ -366,7 +367,8 @@ export const BagStagingPreference = {
 export interface Bag {
   id: string;
   name: string;
-  memberNumber: string;
+  /** @nullable */
+  memberNumber?: string | null;
   slot: string;
   description: string;
   active: boolean;
@@ -389,10 +391,11 @@ export interface BagInput {
   id?: string;
   /** @minLength 1 */
   name: string;
-  memberNumber: string;
+  /** @nullable */
+  memberNumber?: string | null;
   /** @minLength 1 */
   slot: string;
-  description: string;
+  description?: string;
   active: boolean;
   stagingPreference?: BagInputStagingPreference;
 }
@@ -423,7 +426,8 @@ export interface BagTask {
   id: string;
   bagId: string;
   name: string;
-  memberNumber: string;
+  /** @nullable */
+  memberNumber?: string | null;
   slot: string;
   description: string;
   date: string;
@@ -503,7 +507,8 @@ export interface TaskUpdate {
 export interface TeeRow {
   playerName: string;
   teeTime: string;
-  memberNumber?: string;
+  /** @nullable */
+  memberNumber?: string | null;
   bagId?: string;
   skip?: boolean;
 }
@@ -541,7 +546,8 @@ export const PreviewRowConfidence = {
 export interface PreviewRow {
   playerName: string;
   teeTime: string;
-  memberNumber: string;
+  /** @nullable */
+  memberNumber?: string | null;
   bagId: string;
   confidence: PreviewRowConfidence;
   slot: string;
