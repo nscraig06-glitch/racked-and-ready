@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useGetBoard, getGetBoardQueryKey, useAddGuestAsMember, type BagStatus } from '@workspace/api-client-react';
-import { Search, Bell, BellOff, ClipboardList, X, ArrowDownUp, Ban } from 'lucide-react';
+import { Search, Bell, BellOff, ClipboardList, X, ArrowDownUp } from 'lucide-react';
 import { Link, useSearch } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -126,6 +126,7 @@ export default function PullListPage() {
     const s = q.trim().toLowerCase();
     const now = nowMinutes();
     return sortTasks(tasks ?? []).filter((t) => {
+      if (t.cancelled && t.status === 'to_pull') return false;
       if (status !== 'all' && t.status !== status) return false;
       if (status === 'all' && !showRacked && (t.status === 'racked' || t.status === 'taken_home')) return false;
       if (s && !`${t.name} ${t.slot} ${t.description}`.toLowerCase().includes(s)) return false;
@@ -155,7 +156,6 @@ export default function PullListPage() {
     if (status !== 'to_pull' || pullSort === 'tee-time') return null;
     return groupTasksBySlot(visible, pullSort, eodFirst);
   }, [visible, eodFirst, pullSort, status]);
-  const cancellations = (tasks ?? []).filter((t) => t.cancelled && t.recentChange);
 
   const selected = (tasks ?? []).filter((t) => sel.has(t.id));
   const toggle = (id: string, v: boolean) =>
@@ -177,13 +177,18 @@ export default function PullListPage() {
         <RequestBagDialog date={date} />
       </PageHeader>
 
-      {cancellations.length > 0 && (
-        <div className="rise mb-4 flex items-start gap-3 rounded-2xl border-2 border-dashed border-accent bg-accent/5 p-4" role="status" data-testid="alert-cancellations">
-          <Ban className="mt-0.5 h-6 w-6 shrink-0 text-accent" />
-          <div>
-            <div className="font-display text-xl font-bold text-accent">Cancelled from the tee sheet</div>
-            <div>{cancellations.map((t) => `${t.name} (${fmtTime(t.oldTeeTime || t.teeTime)}${['pulled', 'staged', 'on_course'].includes(t.status) ? ', already pulled: bring it back' : ', no pull needed'})`).join(' · ')}</div>
-          </div>
+      {b && (
+        <div className="rise mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+          <Stat label="To pull" value={b.toPull} tone="text-accent" onClick={() => setStatus(status === 'to_pull' ? 'all' : 'to_pull')} active={status === 'to_pull'} />
+          <Stat label="Pulled" value={b.pulled ?? b.tasks.filter((t) => t.status === 'pulled').length} tone="text-[hsl(38_70%_30%)]" onClick={() => setStatus(status === 'pulled' ? 'all' : 'pulled')} active={status === 'pulled'} />
+          <Stat label="Staged" value={b.staged ?? b.tasks.filter((t) => t.status === 'staged').length} tone="text-[hsl(199_65%_28%)]" onClick={() => setStatus(status === 'staged' ? 'all' : 'staged')} active={status === 'staged'} />
+          <Stat label="Returned" value={b.returned} onClick={() => setStatus(status === 'returned' ? 'all' : 'returned')} active={status === 'returned'} />
+          <Stat label="Cleaned" value={b.cleaned} tone="text-[hsl(172_50%_28%)]" onClick={() => setStatus(status === 'cleaned' ? 'all' : 'cleaned')} active={status === 'cleaned'} />
+          <Stat label="Racked" value={`${b.racked}/${b.total}`} onClick={() => setStatus(status === 'racked' ? 'all' : 'racked')} active={status === 'racked'} />
+          <Link href="/reports" className="min-h-12 rounded-2xl border bg-card px-4 py-3" data-testid="link-open-reports">
+            <div className="text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">Open reports</div>
+            <div className="font-display text-3xl font-extrabold">{b.openReports}</div>
+          </Link>
         </div>
       )}
 
@@ -199,21 +204,6 @@ export default function PullListPage() {
           <Button variant="ghost" size="icon" className="text-accent-foreground" onClick={() => setAlertIds([])} aria-label="Dismiss">
             <X className="!size-5" />
           </Button>
-        </div>
-      )}
-
-      {b && (
-        <div className="rise mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-          <Stat label="To pull" value={b.toPull} tone="text-accent" onClick={() => setStatus(status === 'to_pull' ? 'all' : 'to_pull')} active={status === 'to_pull'} />
-          <Stat label="Pulled" value={b.pulled ?? b.tasks.filter((t) => t.status === 'pulled').length} tone="text-[hsl(38_70%_30%)]" onClick={() => setStatus(status === 'pulled' ? 'all' : 'pulled')} active={status === 'pulled'} />
-          <Stat label="Staged" value={b.staged ?? b.tasks.filter((t) => t.status === 'staged').length} tone="text-[hsl(199_65%_28%)]" onClick={() => setStatus(status === 'staged' ? 'all' : 'staged')} active={status === 'staged'} />
-          <Stat label="Returned" value={b.returned} onClick={() => setStatus(status === 'returned' ? 'all' : 'returned')} active={status === 'returned'} />
-          <Stat label="Cleaned" value={b.cleaned} tone="text-[hsl(172_50%_28%)]" onClick={() => setStatus(status === 'cleaned' ? 'all' : 'cleaned')} active={status === 'cleaned'} />
-          <Stat label="Racked" value={`${b.racked}/${b.total}`} onClick={() => setStatus(status === 'racked' ? 'all' : 'racked')} active={status === 'racked'} />
-          <Link href="/reports" className="min-h-12 rounded-2xl border bg-card px-4 py-3" data-testid="link-open-reports">
-            <div className="text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">Open reports</div>
-            <div className="font-display text-3xl font-extrabold">{b.openReports}</div>
-          </Link>
         </div>
       )}
 
