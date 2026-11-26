@@ -16,6 +16,7 @@ export interface PreviewRow {
   bagId: string;
   confidence: PreviewRowConfidence;
   slot: string;
+  teeSheetSlot?: string;
   error: string;
   candidates: Bag[];
   skip: boolean;

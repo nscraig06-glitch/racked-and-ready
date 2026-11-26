@@ -21,6 +21,7 @@ const FIELDS = [
   { key: 'playerName', label: 'Player name', required: true },
   { key: 'teeTime', label: 'Tee time', required: true },
   { key: 'memberNumber', label: 'Member #', required: false },
+  { key: 'slot', label: 'Bag slot', required: false },
 ] as const;
 const NONE = '__none';
 
@@ -52,7 +53,7 @@ function CsvGuide({ staffOnly = false }: { staffOnly?: boolean }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">Standard CSV format</div>
-          <code className="mt-1 block rounded-lg bg-secondary px-3 py-2 font-mono text-base font-semibold" data-testid="text-csv-headers">{staffOnly ? 'player_name,tee_time' : CSV_HEADERS}</code>
+          <code className="mt-1 block rounded-lg bg-secondary px-3 py-2 font-mono text-base font-semibold" data-testid="text-csv-headers">{staffOnly ? 'player_name,tee_time,slot' : CSV_HEADERS}</code>
         </div>
         <Button variant="secondary" onClick={() => downloadCsvTemplate(!staffOnly)} data-testid="button-download-template"><Download /> Download Sample CSV Template</Button>
       </div>
@@ -60,7 +61,8 @@ function CsvGuide({ staffOnly = false }: { staffOnly?: boolean }) {
         <li><b className="text-foreground">player_name</b> required. Names with commas go in quotes: "Okafor, Dele".</li>
         <li><b className="text-foreground">tee_time</b> required. 07:30, 7:30, 7:30 AM, 1:15 PM or 13:15.</li>
         {!staffOnly && <li><b className="text-foreground">member_number</b> optional; it can help match a bag. Leave blank if unknown.</li>}
-        <li>{staffOnly ? 'Headers like Player, Name, and Time also work. Excel-saved CSV files are accepted.' : 'Headers like Player, Name, Time, Member # also work. Excel-saved files (BOM, Windows line endings) are fine.'}</li>
+        <li><b className="text-foreground">slot</b> optional; use the bag’s assigned slot. It can also be included with the player name.</li>
+        <li>{staffOnly ? 'Headers like Player, Name, Time, Stall, and Bag also work. Excel-saved CSV files are accepted.' : 'Headers like Player, Name, Time, Member #, Stall, and Bag also work. Excel-saved files (BOM, Windows line endings) are fine.'}</li>
       </ul>
     </div>
   );
@@ -74,7 +76,7 @@ function Changes({ title, items, tone }: { title: string; items: ImportChange[];
       <ul className="space-y-1 text-base">
         {items.map((c, i) => (
           <li key={i} className="flex justify-between gap-2">
-            <span className="font-semibold">{c.name}</span>
+            <span className="font-semibold">{c.name}{c.slot && <span className="ml-2 font-mono text-sm text-muted-foreground">· {c.slot}</span>}</span>
             <span className="font-mono text-sm">
               {c.oldTime && fmtTime(c.oldTime)}
               {c.oldTime && c.newTime && ' > '}
@@ -154,11 +156,12 @@ export function ImportFlow({ date, onDone, csvOnly }: { date: string; onDone: ()
   const rows: TeeRow[] = useMemo(() => {
     if (!table) return [];
     const idx = (k: string) => (mapping[k] ? table.headers.indexOf(mapping[k]) : -1);
-    const [n, t, m] = [idx('playerName'), idx('teeTime'), idx('memberNumber')];
+    const [n, t, m, s] = [idx('playerName'), idx('teeTime'), idx('memberNumber'), idx('slot')];
     if (n < 0 || t < 0) return [];
     return table.rows.map((r) => {
       const row: TeeRow = { playerName: String(r[n] ?? '').trim(), teeTime: normalizeTime(r[t]) };
       if (m >= 0 && r[m] != null && String(r[m]).trim()) row.memberNumber = String(r[m]).trim();
+      if (s >= 0 && r[s] != null && String(r[s]).trim()) row.slot = String(r[s]).trim();
       return row;
     });
   }, [table, mapping]);
@@ -200,7 +203,7 @@ export function ImportFlow({ date, onDone, csvOnly }: { date: string; onDone: ()
           <h2 className="font-display text-2xl font-bold">Match your columns</h2>
           <Button variant="ghost" onClick={() => setTable(null)}>Start over</Button>
         </div>
-        <div className={cn('grid gap-3', csvOnly ? 'md:grid-cols-2' : 'md:grid-cols-3')}>
+        <div className={cn('grid gap-3', csvOnly ? 'md:grid-cols-2' : 'md:grid-cols-4')}>
           {FIELDS.filter((f) => !csvOnly || f.key !== 'memberNumber').map((f) => (
             <div key={f.key} className="space-y-1.5">
               <Label>{f.label}{f.required && ' *'}</Label>
@@ -285,12 +288,12 @@ function PreviewCommit({ date, source, baseRows, columnMapping, onDone }: { date
     previewM.mutate({ data: { date, source, rows, columnMapping } }, {
       onSuccess: (p) => {
         setPreview(p);
-        setEdits(p.rows.map((r, i) => ({ playerName: r.playerName, teeTime: r.teeTime, memberNumber: r.memberNumber || undefined, bagId: r.bagId || undefined, skip: r.skip || rows[i]?.skip })));
+        setEdits(p.rows.map((r, i) => ({ playerName: r.playerName, teeTime: r.teeTime, memberNumber: r.memberNumber || undefined, slot: r.teeSheetSlot || undefined, bagId: r.bagId || undefined, skip: r.skip || rows[i]?.skip })));
       },
     });
 
   const upd = (i: number, patch: Partial<TeeRow>) => setEdits((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-  const unresolved = preview ? preview.rows.filter((r, i) => !edits[i]?.skip && (r.error || (r.confidence === 'ambiguous' && !edits[i]?.bagId))).length : 0;
+  const unresolved = preview ? preview.rows.filter((r, i) => !edits[i]?.skip && (r.error || ((r.confidence === 'ambiguous' || r.confidence === 'slot_check') && !edits[i]?.bagId))).length : 0;
 
   return (
     <section className="rise space-y-4">
@@ -319,8 +322,9 @@ function PreviewCommit({ date, source, baseRows, columnMapping, onDone }: { date
               const e = edits[i] ?? { playerName: r.playerName, teeTime: r.teeTime };
               const bad = !!r.error;
               const amb = r.confidence === 'ambiguous';
+              const slotCheck = r.confidence === 'slot_check';
               return (
-                <div key={i} className={cn('flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-3', e.skip && 'opacity-50', bad && !e.skip && 'border-2 border-accent/60', amb && !e.skip && 'border-2 border-[hsl(46_90%_45%)]')} data-testid={`row-preview-${i}`}>
+                <div key={i} className={cn('flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-3', e.skip && 'opacity-50', bad && !e.skip && 'border-2 border-accent/60', amb && !e.skip && 'border-2 border-[hsl(46_90%_45%)]', slotCheck && !e.skip && 'border-2 border-amber-500')} data-testid={`row-preview-${i}`}>
                   {bad ? (
                     <>
                       <Input className="h-12 min-w-40 flex-1 text-base" value={e.playerName} onChange={(ev) => upd(i, { playerName: ev.target.value })} />
@@ -330,20 +334,28 @@ function PreviewCommit({ date, source, baseRows, columnMapping, onDone }: { date
                   ) : (
                     <>
                       <span className="w-16 font-mono text-lg font-bold">{fmtTime(r.teeTime)}</span>
+                      {r.teeSheetSlot && <span className="rounded-lg border border-dashed px-2.5 py-2 font-mono text-sm text-muted-foreground" title="Slot from tee sheet">Sheet: {r.teeSheetSlot}</span>}
                       {r.slot ? <SlotTag slot={r.slot} /> : <span className="rounded-lg bg-muted px-3 py-2 text-sm font-semibold text-muted-foreground">No bag</span>}
                       <span className="min-w-32 flex-1 font-display text-lg font-bold">{r.playerName}</span>
                       <span className={cn('rounded-full px-2.5 py-1 text-xs font-bold uppercase tracking-wider', r.confidence === 'exact' ? 'bg-[hsl(172_45%_35%/0.15)] text-[hsl(172_55%_22%)]' : r.confidence === 'name' ? 'bg-primary/10 text-primary' : r.confidence === 'ambiguous' ? 'bg-[hsl(46_95%_58%)] text-primary' : 'bg-muted text-muted-foreground')}>
-                        {r.confidence === 'exact' ? 'Confirmed match' : r.confidence === 'name' ? 'Name match' : r.confidence === 'ambiguous' ? 'Pick bag' : 'No match'}
+                        {r.confidence === 'exact' ? 'Confirmed match' : r.confidence === 'name' ? 'Name match' : r.confidence === 'ambiguous' ? 'Pick bag' : slotCheck ? 'Check slot' : 'No match'}
                       </span>
+                      {slotCheck && <span className="w-full text-sm font-semibold text-amber-800">Check: slot belongs to {r.candidates.map((candidate) => candidate.name).join(' or ')}</span>}
                     </>
                   )}
-                  {amb && (
+                  {(amb || slotCheck) && (
                     <Select value={e.bagId ?? ''} onValueChange={(v) => upd(i, { bagId: v })}>
-                      <SelectTrigger className="h-12 w-full text-base md:w-72" data-testid={`select-candidate-${i}`}><SelectValue placeholder="Which bag?" /></SelectTrigger>
+                      <SelectTrigger className="h-12 w-full text-base md:w-72" data-testid={`select-candidate-${i}`}><SelectValue placeholder={slotCheck ? 'Confirm bag for this slot' : 'Which bag?'} /></SelectTrigger>
                       <SelectContent>
                         {r.candidates.map((c) => <SelectItem key={c.id} value={c.id}>{c.slot} &middot; {c.name}{c.description ? ` · ${c.description}` : ''}{c.memberNumber ? ` · #${c.memberNumber}` : ''}</SelectItem>)}
                       </SelectContent>
                     </Select>
+                  )}
+                  {slotCheck && r.candidates.length === 1 && !e.bagId && (
+                    <Button variant="secondary" onClick={() => upd(i, { bagId: r.candidates[0]!.id })} data-testid={`button-confirm-slot-${i}`}>Confirm {r.candidates[0]!.name}</Button>
+                  )}
+                  {slotCheck && r.candidates.length > 1 && e.bagId && (
+                    <Button variant="secondary" onClick={() => upd(i, { bagId: e.bagId })}>Confirm selected bag</Button>
                   )}
                   <Button variant={e.skip ? 'secondary' : 'ghost'} size="sm" onClick={() => upd(i, { skip: !e.skip })} data-testid={`button-skip-${i}`}>
                     {e.skip ? 'Include' : 'Skip'}

@@ -143,20 +143,20 @@ export function groupTasksBySlot(
   return first === 'numbered' ? [numbered, lettered] : [lettered, numbered];
 }
 
-export const CSV_HEADERS = 'player_name,tee_time,member_number';
+export const CSV_HEADERS = 'player_name,tee_time,member_number,slot';
 export const CSV_TEMPLATE = [
   CSV_HEADERS,
-  'Harlan Webb,07:30,1042',
-  '"Okafor, Dele",7:30 AM,2210',
-  'Marisol Tate,7:30,',
-  'Priya Valdez,07:40,3318',
-  'Teddy "T-Bone" Lusk,1:15 PM,',
+  'Harlan Webb,07:30,1042,12',
+  '"Okafor, Dele",7:30 AM,2210,B-214',
+  'Marisol Tate,7:30,,RP-5',
+  'Priya Valdez,07:40,3318,',
+  'Teddy "T-Bone" Lusk,1:15 PM,,',
 ].join('\r\n') + '\r\n';
 const STAFF_CSV_TEMPLATE = [
-  'player_name,tee_time',
-  'Harlan Webb,07:30',
-  '"Okafor, Dele",7:30 AM',
-  'Marisol Tate,7:30',
+  'player_name,tee_time,slot',
+  'Harlan Webb,07:30,12',
+  '"Okafor, Dele",7:30 AM,B-214',
+  'Marisol Tate,7:30,RP-5',
 ].join('\r\n') + '\r\n';
 
 export function downloadCsvTemplate(includeMemberNumber = true) {
@@ -176,10 +176,11 @@ export function headerKey(h: string): string {
   return h.replace(/^\uFEFF/, '').trim().toLowerCase().replace(/#/g, ' number ').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 }
 
-export const HEADER_ALIASES: Record<'playerName' | 'teeTime' | 'memberNumber', string[]> = {
+export const HEADER_ALIASES: Record<'playerName' | 'teeTime' | 'memberNumber' | 'slot', string[]> = {
   playerName: ['player_name', 'player', 'name', 'golfer', 'golfer_name', 'member_name', 'full_name', 'playername', 'guest_name'],
   teeTime: ['tee_time', 'time', 'tee', 'teetime', 'start_time', 'starting_time', 'tee_off'],
   memberNumber: ['member_number', 'member_no', 'member_num', 'member_id', 'membernumber', 'member', 'number', 'mem_number', 'id'],
+  slot: ['slot', 'stall', 'bag_number', 'bag_no', 'bag', 'storage', 'rack', 'locker'],
 };
 
 export function todayISO(): string {

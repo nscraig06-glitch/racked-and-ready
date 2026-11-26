@@ -818,6 +818,7 @@ components:
         playerName: { type: string }
         teeTime: { type: string }
         memberNumber: { type: string, nullable: true }
+        slot: { type: string, nullable: true }
         bagId: { type: string }
         skip: { type: boolean }
     ImportInput:
@@ -836,8 +837,9 @@ components:
         teeTime: { type: string }
         memberNumber: { type: string, nullable: true }
         bagId: { type: string }
-        confidence: { type: string, enum: [exact, name, ambiguous, none] }
+        confidence: { type: string, enum: [exact, name, ambiguous, slot_check, none] }
         slot: { type: string }
+        teeSheetSlot: { type: string }
         error: { type: string }
         candidates: { type: array, items: { $ref: "#/components/schemas/Bag" } }
         skip: { type: boolean }
@@ -847,6 +849,7 @@ components:
       properties:
         name: { type: string }
         bagId: { type: string }
+        slot: { type: string }
         oldTime: { type: string }
         newTime: { type: string }
     ImportPreview:

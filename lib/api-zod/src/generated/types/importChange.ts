@@ -9,6 +9,7 @@
 export interface ImportChange {
   name: string;
   bagId: string;
+  slot?: string;
   oldTime: string;
   newTime: string;
 }

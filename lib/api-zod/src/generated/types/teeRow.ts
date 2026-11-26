@@ -11,6 +11,8 @@ export interface TeeRow {
   teeTime: string;
   /** @nullable */
   memberNumber?: string | null;
+  /** @nullable */
+  slot?: string | null;
   bagId?: string;
   skip?: boolean;
 }

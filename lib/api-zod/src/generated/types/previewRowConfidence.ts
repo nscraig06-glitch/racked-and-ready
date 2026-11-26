@@ -13,5 +13,6 @@ export const PreviewRowConfidence = {
   exact: 'exact',
   name: 'name',
   ambiguous: 'ambiguous',
+  slot_check: 'slot_check',
   none: 'none',
 } as const;

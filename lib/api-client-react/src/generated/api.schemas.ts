@@ -509,6 +509,8 @@ export interface TeeRow {
   teeTime: string;
   /** @nullable */
   memberNumber?: string | null;
+  /** @nullable */
+  slot?: string | null;
   bagId?: string;
   skip?: boolean;
 }
@@ -540,6 +542,7 @@ export const PreviewRowConfidence = {
   exact: 'exact',
   name: 'name',
   ambiguous: 'ambiguous',
+  slot_check: 'slot_check',
   none: 'none',
 } as const;
 
@@ -551,6 +554,7 @@ export interface PreviewRow {
   bagId: string;
   confidence: PreviewRowConfidence;
   slot: string;
+  teeSheetSlot?: string;
   error: string;
   candidates: Bag[];
   skip: boolean;
@@ -559,6 +563,7 @@ export interface PreviewRow {
 export interface ImportChange {
   name: string;
   bagId: string;
+  slot?: string;
   oldTime: string;
   newTime: string;
 }

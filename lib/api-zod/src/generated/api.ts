@@ -826,6 +826,7 @@ export const PreviewImportBody = zod.object({
   "playerName": zod.string(),
   "teeTime": zod.string(),
   "memberNumber": zod.string().nullish(),
+  "slot": zod.string().nullish(),
   "bagId": zod.string().optional(),
   "skip": zod.boolean().optional()
 })).max(previewImportBodyRowsMax),
@@ -839,8 +840,9 @@ export const PreviewImportResponse = zod.object({
   "teeTime": zod.string(),
   "memberNumber": zod.string().nullish(),
   "bagId": zod.string(),
-  "confidence": zod.enum(['exact', 'name', 'ambiguous', 'none']),
+  "confidence": zod.enum(['exact', 'name', 'ambiguous', 'slot_check', 'none']),
   "slot": zod.string(),
+  "teeSheetSlot": zod.string().optional(),
   "error": zod.string(),
   "candidates": zod.array(zod.object({
   "id": zod.string(),
@@ -859,18 +861,21 @@ export const PreviewImportResponse = zod.object({
   "added": zod.array(zod.object({
   "name": zod.string(),
   "bagId": zod.string(),
+  "slot": zod.string().optional(),
   "oldTime": zod.string(),
   "newTime": zod.string()
 })),
   "removed": zod.array(zod.object({
   "name": zod.string(),
   "bagId": zod.string(),
+  "slot": zod.string().optional(),
   "oldTime": zod.string(),
   "newTime": zod.string()
 })),
   "moved": zod.array(zod.object({
   "name": zod.string(),
   "bagId": zod.string(),
+  "slot": zod.string().optional(),
   "oldTime": zod.string(),
   "newTime": zod.string()
 })),
@@ -895,18 +900,21 @@ export const GetImportsResponseItem = zod.object({
   "added": zod.array(zod.object({
   "name": zod.string(),
   "bagId": zod.string(),
+  "slot": zod.string().optional(),
   "oldTime": zod.string(),
   "newTime": zod.string()
 })),
   "removed": zod.array(zod.object({
   "name": zod.string(),
   "bagId": zod.string(),
+  "slot": zod.string().optional(),
   "oldTime": zod.string(),
   "newTime": zod.string()
 })),
   "moved": zod.array(zod.object({
   "name": zod.string(),
   "bagId": zod.string(),
+  "slot": zod.string().optional(),
   "oldTime": zod.string(),
   "newTime": zod.string()
 }))
@@ -925,6 +933,7 @@ export const CommitImportBody = zod.object({
   "playerName": zod.string(),
   "teeTime": zod.string(),
   "memberNumber": zod.string().nullish(),
+  "slot": zod.string().nullish(),
   "bagId": zod.string().optional(),
   "skip": zod.boolean().optional()
 })).max(commitImportBodyRowsMax),
@@ -942,18 +951,21 @@ export const CommitImportResponse = zod.object({
   "added": zod.array(zod.object({
   "name": zod.string(),
   "bagId": zod.string(),
+  "slot": zod.string().optional(),
   "oldTime": zod.string(),
   "newTime": zod.string()
 })),
   "removed": zod.array(zod.object({
   "name": zod.string(),
   "bagId": zod.string(),
+  "slot": zod.string().optional(),
   "oldTime": zod.string(),
   "newTime": zod.string()
 })),
   "moved": zod.array(zod.object({
   "name": zod.string(),
   "bagId": zod.string(),
+  "slot": zod.string().optional(),
   "oldTime": zod.string(),
   "newTime": zod.string()
 }))

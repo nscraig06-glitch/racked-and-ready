@@ -20,6 +20,39 @@ export function normalizeName(value: string) {
   }
   return text.replace(/\b(jr|sr|ii|iii|iv)\b\.?/g, "").replace(/[^a-z0-9\s]/g, "").replace(/\s+/g, " ").trim();
 }
+export function normalizeSlot(value: string) {
+  const slot = value.trim().toUpperCase().replace(/\s+/g, " ");
+  const prefixedNumber = slot.match(/^([A-Z]+)[\s-]*(\d+)$/);
+  if (prefixedNumber) return `${prefixedNumber[1]}-${prefixedNumber[2]}`;
+  return slot.replace(/\s*-\s*/g, "-");
+}
+const slotToken = "(?:[A-Z]{1,8}[\\s-]*\\d+|\\d+)";
+export function splitNameAndSlot(value: string): { playerName: string; slot: string } {
+  let playerName = value.trim();
+  let slot = "";
+  const lines = playerName.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (lines.length > 1 && new RegExp(`^${slotToken}$`, "i").test(lines.at(-1)!)) {
+    slot = lines.pop()!;
+    playerName = lines.join(" ");
+  }
+  if (!slot) {
+    const patterns = [
+      new RegExp(`\\s*[([{]\\s*(${slotToken})\\s*[)\\]}]\\s*$`, "i"),
+      new RegExp(`\\s+\\b(?:bag(?:\\s*(?:number|no))?|slot|stall|locker|rack|storage)\\s*[:#-]?\\s*(${slotToken})\\s*$`, "i"),
+      new RegExp(`\\s+#\\s*(${slotToken})\\s*$`, "i"),
+      new RegExp(`\\s+-\\s+(${slotToken})\\s*$`, "i"),
+    ];
+    for (const pattern of patterns) {
+      const match = playerName.match(pattern);
+      if (match) {
+        slot = match[1]!;
+        playerName = playerName.slice(0, match.index).trim();
+        break;
+      }
+    }
+  }
+  return { playerName, slot: slot ? normalizeSlot(slot) : "" };
+}
 const nicknameGroups = [
   ["mike", "michael"], ["bob", "robert"], ["bill", "william"], ["liz", "elizabeth"],
   ["tom", "thomas"], ["jim", "james"], ["dan", "daniel"], ["dave", "david"],
@@ -72,10 +105,21 @@ const identity = (r: Preview["rows"][number]) => r.bagId || `guest:${normalizeNa
 function resolveSingleBagId(state: State, row: Input["rows"][number]) {
   const bags = state.bags.filter(b => b.active);
   if (row.bagId && bags.some(b => b.id === row.bagId)) return row.bagId;
+  const slot = normalizeSlot(row.slot?.trim() || splitNameAndSlot(row.playerName).slot);
+  if (slot) {
+    const matches = bags.filter(b => normalizeSlot(b.slot) === slot);
+    if (matches.length === 1) {
+      const nameKey = normalizeName(splitNameAndSlot(row.playerName).playerName);
+      const aliasId = nameKey ? state.nameAliases?.[nameKey] : undefined;
+      const bag = matches[0]!;
+      if (normalizeName(bag.name) === nameKey || areCloseNames(splitNameAndSlot(row.playerName).playerName, bag.name) || aliasId === bag.id) return bag.id;
+    }
+    return "";
+  }
   if (row.memberNumber?.trim()) {
     const numbered = bags.filter(b => b.memberNumber?.trim() === row.memberNumber?.trim());
     if (numbered.length === 1) return numbered[0]!.id;
-    if (numbered.length > 1) return "";
+    return "";
   }
   const eligibleBags = row.memberNumber?.trim() ? bags.filter(b => !b.memberNumber?.trim()) : bags;
   const key = normalizeName(row.playerName);
@@ -99,47 +143,64 @@ export function preview(state: State, input: Input): Preview {
   }
   const seen = new Set<string>();
   const rows: Preview["rows"] = inputRows.map(row => {
+    const parsed = splitNameAndSlot(row.playerName);
+    const playerName = parsed.playerName;
+    const teeSheetSlot = normalizeSlot(row.slot?.trim() || parsed.slot);
     const time = parseTime(row.teeTime);
     let candidates = row.bagId ? bags.filter(b => b.id === row.bagId) : [];
     let confidence: Preview["rows"][number]["confidence"] = candidates.length ? "exact" : "none";
     let usedAlias = false;
     let matchedByNumber = false;
-    if (!candidates.length && row.memberNumber?.trim()) {
+    if (!candidates.length && teeSheetSlot) {
+      const slotMatches = bags.filter(b => normalizeSlot(b.slot) === teeSheetSlot);
+      if (slotMatches.length) {
+        const nameKey = normalizeName(playerName);
+        const aliasId = nameKey ? state.nameAliases?.[nameKey] : undefined;
+        const nameMatches = slotMatches.filter(b =>
+          normalizeName(b.name) === nameKey || areCloseNames(playerName, b.name) || aliasId === b.id);
+        if (nameMatches.length) {
+          candidates = nameMatches;
+          confidence = nameMatches.length === 1 ? "exact" : "ambiguous";
+        } else {
+          candidates = slotMatches;
+          confidence = "slot_check";
+        }
+      }
+    } else if (!candidates.length && row.memberNumber?.trim()) {
       candidates = bags.filter(b => b.memberNumber?.trim() && b.memberNumber.trim() === row.memberNumber?.trim());
-      if (candidates.length) { confidence = "exact"; matchedByNumber = true; }
-    }
-    const eligibleBags = row.memberNumber?.trim() && !matchedByNumber
-      ? bags.filter(b => !b.memberNumber?.trim()) : bags;
-    if (!candidates.length) {
-      const key = normalizeName(row.playerName);
+      if (candidates.length) {
+        confidence = candidates.length === 1 ? "exact" : "ambiguous";
+        matchedByNumber = candidates.length === 1;
+      }
+    } else if (!candidates.length && !teeSheetSlot) {
+      const key = normalizeName(playerName);
       const aliasId = key ? state.nameAliases?.[key] : undefined;
-      if (aliasId) candidates = eligibleBags.filter(b => b.id === aliasId);
+      if (aliasId) candidates = bags.filter(b => b.id === aliasId);
       if (candidates.length) { confidence = "name"; usedAlias = true; }
+      if (!candidates.length) {
+        candidates = bags.filter(b => normalizeName(b.name) === key);
+        if (candidates.length) confidence = "name";
+      }
+      if (!usedAlias && candidates.length > 0) {
+        const similar = bags.filter(b => !candidates.some(candidate => candidate.id === b.id) && areCloseNames(playerName, b.name));
+        if (similar.length) { candidates = [...candidates, ...similar]; confidence = "ambiguous"; }
+      }
+      // Near-name matches are always explicit choices, never automatic.
+      if (!candidates.length && key) {
+        const near = bags.filter(b => areCloseNames(playerName, b.name));
+        if (near.length) { candidates = near; confidence = "ambiguous"; }
+      }
     }
-    if (!candidates.length) {
-      const key = normalizeName(row.playerName);
-      candidates = eligibleBags.filter(b => normalizeName(b.name) === key);
-      if (candidates.length) confidence = "name";
-    }
-    if (!row.bagId && !matchedByNumber && !usedAlias && candidates.length > 0) {
-      const similar = eligibleBags.filter(b => !candidates.some(candidate => candidate.id === b.id) && areCloseNames(row.playerName, b.name));
-      if (similar.length) { candidates = [...candidates, ...similar]; confidence = "ambiguous"; }
-    }
-    // Near-name matches are always explicit choices, never automatic.
-    if (!candidates.length && normalizeName(row.playerName)) {
-      const near = eligibleBags.filter(b => areCloseNames(row.playerName, b.name));
-      if (near.length) { candidates = near; confidence = "ambiguous"; }
-    }
-    if (candidates.length > 1) confidence = "ambiguous";
-    const bag = confidence !== "ambiguous" ? candidates[0] : undefined;
-    let error = !row.playerName.trim() ? "Player name is required" : !time ? "Invalid tee time" : "";
+    if (candidates.length > 1 && confidence !== "slot_check") confidence = "ambiguous";
+    const bag = confidence !== "ambiguous" && confidence !== "slot_check" ? candidates[0] : undefined;
+    let error = !playerName.trim() ? "Player name is required" : !time ? "Invalid tee time" : "";
     if (row.bagId && !bag) error = "Selected bag is inactive or no longer exists";
-    const key = bag?.id || normalizeName(row.playerName);
+    const key = bag?.id || normalizeName(playerName);
     if (seen.has(key) && !row.skip) error = "Duplicate player in this tee sheet";
     if (!row.skip) seen.add(key);
     return {
-      playerName: row.playerName.trim(), teeTime: time || row.teeTime, memberNumber: row.memberNumber?.trim() ?? "",
-      bagId: bag?.id ?? "", confidence, slot: bag?.slot ?? "", error, candidates,
+      playerName: playerName.trim(), teeTime: time || row.teeTime, memberNumber: row.memberNumber?.trim() ?? "",
+      bagId: bag?.id ?? "", confidence, slot: bag?.slot ?? "", teeSheetSlot, error, candidates,
       skip: row.skip ?? false,
     };
   });
@@ -148,12 +209,12 @@ export function preview(state: State, input: Input): Preview {
   const added: Preview["added"] = [], removed: Preview["removed"] = [], moved: Preview["moved"] = [];
   for (const [key, row] of current) {
     const prior = old.get(key);
-    const change = { name: row.playerName, bagId: row.bagId, oldTime: prior?.teeTime ?? "", newTime: row.teeTime };
+    const change = { name: row.playerName, bagId: row.bagId, slot: row.slot, oldTime: prior?.teeTime ?? "", newTime: row.teeTime };
     if (!prior) added.push(change);
     else if (prior.teeTime !== row.teeTime) moved.push(change);
   }
   for (const [key, row] of old) if (!current.has(key)) {
-    removed.push({ name: row.playerName, bagId: row.bagId, oldTime: row.teeTime, newTime: "" });
+    removed.push({ name: row.playerName, bagId: row.bagId, slot: row.slot, oldTime: row.teeTime, newTime: "" });
   }
   return {
     date: input.date, rows, added, removed, moved,
