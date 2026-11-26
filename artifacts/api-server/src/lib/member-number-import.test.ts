@@ -2,8 +2,9 @@ import { strict as assert } from "node:assert";
 import { SaveBagsBody } from "@workspace/api-zod";
 import { demoState } from "./operation-seed";
 import { canViewMemberNumbers, redactMemberNumbers } from "./operation-store";
-import { commit, normalizeName, normalizeSlot, preview, splitNameAndSlot } from "./tee-import";
+import { addGuestAsMember, commit, normalizeName, normalizeSlot, preview, splitNameAndSlot } from "./tee-import";
 import type { Context } from "./operation-types";
+import { boardFor } from "../routes/bags";
 
 const date = "2026-11-25";
 
@@ -148,10 +149,113 @@ const v2 = preview(versioned.state, {
     { playerName: "Guest Player", teeTime: "8:00 AM" },
   ],
 });
-assert.deepEqual(v2.added.map((item) => item.name), ["Guest Player"]);
+assert.deepEqual(v2.added, []);
+assert.deepEqual(v2.guestAdded?.map((item) => item.name), ["Guest Player"]);
 assert.deepEqual(v2.removed.map((item) => item.name), ["Priya Valdez"]);
 assert.deepEqual(v2.moved.map((item) => item.name), ["Harlan Webb"]);
 assert.equal(v2.moved[0]?.bagId, "harlan", "version diffs use the matched internal bag ID");
+
+const arrivals = fixture([
+  { id: "robert", name: "Robert MacLeod", slot: "B-214", description: "Black leather bag", memberNumber: "1042" },
+]);
+const arrivalRows = [
+  { playerName: "Robert MacLeod", teeTime: "7:30", slot: "B214" },
+  { playerName: "Mira Patel", teeTime: "7:40", slot: "C-015", memberNumber: "7711" },
+  { playerName: "Guest of Robert MacLeod", teeTime: "7:50", memberNumber: "G-1" },
+  { playerName: "Holly Barrett Guest", teeTime: "8:00" },
+];
+const arrivalsPreview = preview(arrivals.state, { date, source: "csv", rows: arrivalRows });
+assert.deepEqual(arrivalsPreview.rows.map(row => row.classification), ["matched_member", "new_member", "guest", "guest"]);
+assert.equal(arrivalsPreview.rows[1]?.addToRegistry, true);
+assert.deepEqual(arrivalsPreview.guestAdded?.map(row => row.name), ["Guest of Robert MacLeod", "Holly Barrett Guest"]);
+assert.equal(arrivalsPreview.matched, 1);
+assert.equal(arrivalsPreview.noBag, 0);
+const arrivalsVersion = commit(arrivals.ctx, { date, source: "csv", rows: arrivalRows });
+const mira = arrivals.state.bags.find(bag => bag.name === "Mira Patel");
+assert.ok(mira);
+assert.equal(mira.slot, "C-015");
+assert.equal(mira.memberNumber, "7711");
+assert.equal(mira.description, "No description yet");
+const miraTask = arrivals.state.tasks.find(task => task.bagId === mira.id);
+assert.equal(miraTask?.status, "to_pull");
+assert.ok(miraTask?.flags.includes("new_member"));
+assert.equal(arrivals.state.activity.find(item => item.action === "Added to registry from tee sheet import")?.user, "Alex Morgan");
+assert.equal(arrivalsVersion.added.find(item => item.name === "Mira Patel")?.bagId, mira.id);
+assert.equal(arrivalsVersion.rows.find(row => row.playerName === "Mira Patel")?.classification, "matched_member");
+assert.equal(arrivals.state.tasks.length, 2, "guests do not create bag tasks");
+
+const repeatedArrival = preview(arrivals.state, { date, source: "csv", rows: arrivalRows });
+assert.equal(repeatedArrival.rows[1]?.classification, "matched_member");
+assert.equal(repeatedArrival.rows[1]?.bagId, mira.id);
+assert.equal(repeatedArrival.added.length, 0, "re-import does not add a second registry record");
+assert.equal(repeatedArrival.guestAdded?.length, 0, "the same guests retain their identities on re-import");
+const repeatedVersion = commit(arrivals.ctx, { date, source: "csv", rows: arrivalRows });
+assert.equal(repeatedVersion.added.length, 0);
+assert.equal(arrivals.state.bags.filter(bag => bag.name === "Mira Patel").length, 1);
+assert.equal(arrivals.state.tasks.filter(task => task.bagId === mira.id).length, 1);
+const removedGuests = preview(arrivals.state, {
+  date, source: "csv", rows: arrivalRows.slice(0, 2),
+});
+assert.deepEqual(removedGuests.guestRemoved?.map(row => row.name).sort(), ["Guest of Robert MacLeod", "Holly Barrett Guest"]);
+const movedGuest = preview(arrivals.state, {
+  date, source: "csv", rows: [{ playerName: "Guest of Robert MacLeod", teeTime: "8:05", memberNumber: "G-1" }],
+});
+assert.equal(movedGuest.guestMoved?.length, 1);
+assert.equal(movedGuest.guestMoved?.[0]?.oldTime, "07:50");
+assert.equal(movedGuest.guestMoved?.[0]?.newTime, "08:05");
+
+const duplicateSlots = preview(arrivals.state, {
+  date: "2026-11-26", source: "csv", rows: [
+    { playerName: "Chris Carter", teeTime: "9:00", slot: "D-3" },
+    { playerName: "Avery Dunn", teeTime: "9:00", slot: "D3" },
+  ],
+});
+assert.ok(duplicateSlots.rows.every(row => row.error.includes("More than one new member")));
+const bagCountBeforeDuplicateCommit = arrivals.state.bags.length;
+assert.throws(() => commit(arrivals.ctx, {
+  date: "2026-11-26", source: "csv", rows: [
+    { playerName: "Chris Carter", teeTime: "9:00", slot: "D-3" },
+    { playerName: "Avery Dunn", teeTime: "9:00", slot: "D3" },
+  ],
+}));
+assert.equal(arrivals.state.bags.length, bagCountBeforeDuplicateCommit, "duplicate slots add neither new member");
+
+const importBoard = boardFor(arrivals.ctx, { date });
+assert.equal(importBoard.total, 2, "board totals count only bag tasks");
+assert.equal(importBoard.toPull, 2);
+assert.deepEqual(importBoard.guests.map(guest => guest.name), ["Guest of Robert MacLeod", "Holly Barrett Guest"]);
+
+const guestToConvert = arrivalsVersion.rows.find(row => row.classification === "guest" && row.playerName === "Holly Barrett Guest")!;
+const convertCtx = fixture([]).ctx;
+convertCtx.state = arrivals.state;
+const converted = addGuestAsMember(convertCtx, {
+  date, guestId: guestToConvert.guestId!, name: "Holly Barrett", slot: "E-16", description: "Green stand bag",
+});
+assert.match(converted.message, /Holly Barrett added/);
+assert.ok(arrivals.state.bags.some(bag => bag.name === "Holly Barrett" && bag.slot === "E-16"));
+assert.equal(boardFor(convertCtx, { date }).guests.length, 1, "converted guests disappear from the guest list");
+const convertedReimport = preview(arrivals.state, {
+  date, source: "csv", rows: [{ playerName: "Holly Barrett Guest", teeTime: "8:00" }],
+});
+assert.equal(convertedReimport.rows[0]?.classification, "matched_member");
+
+const staffForGuest = {
+  ...convertCtx,
+  demo: false,
+  clerkId: "club-user",
+  actor: { ...convertCtx.actor!, role: "staff" },
+  session: { ...convertCtx.session, kiosk: false },
+} as Context;
+assert.throws(() => addGuestAsMember(staffForGuest, {
+  date, guestId: guestToConvert.guestId!, name: "Holly Barrett", slot: "F-17", description: "Test",
+}));
+const staffNewMemberPreview = preview(arrivals.state, {
+  date: "2026-11-27", source: "csv", rows: [{ playerName: "Taylor Quinn", teeTime: "9:10", slot: "G-18" }],
+}, false);
+assert.equal(staffNewMemberPreview.rows[0]?.addToRegistry, false);
+assert.throws(() => commit(staffForGuest, {
+  date: "2026-11-27", source: "csv", rows: [{ playerName: "Taylor Quinn", teeTime: "9:10", slot: "G-18", addToRegistry: true }],
+}));
 
 const staffCtx = {
   ...versioned.ctx,

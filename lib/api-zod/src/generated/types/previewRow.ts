@@ -6,10 +6,12 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { Bag } from './bag';
+import type { PreviewRowClassification } from './previewRowClassification';
 import type { PreviewRowConfidence } from './previewRowConfidence';
 
 export interface PreviewRow {
   playerName: string;
+  sourceName?: string;
   teeTime: string;
   /** @nullable */
   memberNumber?: string | null;
@@ -17,6 +19,10 @@ export interface PreviewRow {
   confidence: PreviewRowConfidence;
   slot: string;
   teeSheetSlot?: string;
+  classification?: PreviewRowClassification;
+  addToRegistry?: boolean;
+  guestId?: string;
+  newMemberDescription?: string;
   error: string;
   candidates: Bag[];
   skip: boolean;

@@ -44,6 +44,7 @@ import type {
   GetBagRoomSlotParams,
   GetBoardParams,
   GetImportsParams,
+  GuestMemberInput,
   HealthStatus,
   ImportInput,
   ImportPreview,
@@ -2600,6 +2601,88 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getCommitImportMutationOptions(options), queryClient);
+    }
+
+export const getAddGuestAsMemberUrl = () => {
+
+
+
+
+  return `/api/imports/guests/add-member`
+}
+
+export const addGuestAsMember = async (guestMemberInput: GuestMemberInput, options?: Parameters<typeof customFetch>[1]): Promise<Success> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Success>(getAddGuestAsMemberUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(guestMemberInput)
+  }
+);}
+
+
+
+
+
+export const getAddGuestAsMemberMutationKey = () => ['addGuestAsMember'] as const;
+
+export const getAddGuestAsMemberMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addGuestAsMember>>, TError,AddGuestAsMemberMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addGuestAsMember>>, TError,AddGuestAsMemberMutationVariables, TContext> => {
+
+const mutationKey = getAddGuestAsMemberMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addGuestAsMember>>, AddGuestAsMemberMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  addGuestAsMember(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddGuestAsMemberMutationResult = NonNullable<Awaited<ReturnType<typeof addGuestAsMember>>>
+    export type AddGuestAsMemberMutationBody = BodyType<GuestMemberInput>
+    export type AddGuestAsMemberMutationError = ErrorType<unknown>
+    export type AddGuestAsMemberMutationVariables = {data: BodyType<GuestMemberInput>}
+
+    export const useAddGuestAsMember = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addGuestAsMember>>, TError,AddGuestAsMemberMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addGuestAsMember>>,
+        TError,
+        AddGuestAsMemberMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddGuestAsMemberMutationOptions(options), queryClient);
     }
 
 export const getGetReportsUrl = () => {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useGetBoard, getGetBoardQueryKey, type BagStatus } from '@workspace/api-client-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useGetBoard, getGetBoardQueryKey, useAddGuestAsMember, type BagStatus } from '@workspace/api-client-react';
 import { Search, Bell, BellOff, ClipboardList, X, ArrowDownUp, Ban } from 'lucide-react';
 import { Link, useSearch } from 'wouter';
 import { Button } from '@/components/ui/button';
@@ -7,11 +8,14 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
-import { STATUS_META, STATUS_ORDER, chime, fmtStamp, fmtTime, groupTasks, groupTasksBySlot, minutesOf, nowMinutes, sortTasks, todayISO } from '@/lib/ops';
+import { STATUS_META, STATUS_ORDER, chime, fmtStamp, fmtTime, groupGuestsByTime, groupTasksBySlot, groupTasksWithGuests, invalidateAll, minutesOf, nowMinutes, sortTasks, todayISO, type GuestTeeRow } from '@/lib/ops';
 import { DateNav, EmptyState, ErrorPanel, ListSkeleton, PageHeader, Stat } from '@/components/kit';
 import { TaskCard } from '@/components/task-card';
 import { useTaskOps } from '@/components/task-ops';
 import { RequestBagDialog, RangeOnlyDialog } from '@/components/request-bag';
+import { useWorkspace, isSupervisor } from '@/hooks/use-workspace';
+import { AddAsMemberDialog, type AddMemberDetails } from '@/components/add-as-member-dialog';
+import { useToast } from '@/hooks/use-toast';
 
 type PullSort = 'tee-time' | 'numbered' | 'lettered';
 const PULL_SORT_KEY = 'rr-pull-list-sort';
@@ -41,11 +45,28 @@ export function useDateParam() {
   return [date, setDate] as const;
 }
 
+function GuestLine({ guest, canAddMember, onAdd }: { guest: GuestTeeRow; canAddMember: boolean; onAdd: () => void }) {
+  return (
+    <div className="flex min-h-14 flex-wrap items-center gap-3 rounded-xl border border-dashed bg-muted/30 px-3 py-2 text-muted-foreground" data-testid={`row-guest-${guest.id}`}>
+      <span className="w-16 shrink-0 text-center font-mono text-base font-semibold">{fmtTime(guest.teeTime)}</span>
+      <span className="min-w-32 flex-1 font-semibold text-foreground/80">{guest.name}</span>
+      <span className="rounded-md border bg-background px-2 py-1 text-xs font-bold uppercase tracking-wider">Guest</span>
+      {canAddMember && <Button variant="outline" size="sm" onClick={onAdd} data-testid={`button-add-guest-${guest.id}`}>Add as member</Button>}
+    </div>
+  );
+}
+
 export default function PullListPage() {
   const [date, setDate] = useDateParam();
   const search = useSearch();
   const board = useGetBoard({ date }, { query: { queryKey: getGetBoardQueryKey({ date }), refetchInterval: 5000 } });
+  const workspace = useWorkspace();
+  const canAddMembers = !!workspace.data && (workspace.data.demo || isSupervisor(workspace.data.role));
   const ops = useTaskOps();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const addGuestMember = useAddGuestAsMember();
+  const [guestToAdd, setGuestToAdd] = useState<GuestTeeRow | null>(null);
   const [q, setQ] = useState(() => new URLSearchParams(search).get('q') ?? '');
   // Deep links (alerts, map) can focus a bag on its correct date: /pull-list?date=YYYY-MM-DD&q=slot-or-name
   useEffect(() => {
@@ -115,7 +136,21 @@ export default function PullListPage() {
       return true;
     });
   }, [tasks, q, status, next2h, showRacked]);
-  const groups = useMemo(() => groupTasks(visible, eodFirst), [visible, eodFirst]);
+  const visibleGuests = useMemo(() => {
+    if (status !== 'all' && status !== 'to_pull') return [];
+    const s = q.trim().toLowerCase();
+    const now = nowMinutes();
+    return (board.data?.guests ?? []).filter((guest) => {
+      if (s && !`${guest.name} ${guest.teeTime}`.toLowerCase().includes(s)) return false;
+      if (next2h) {
+        const m = minutesOf(guest.teeTime);
+        if (!(m >= now - 15 && m <= now + 120)) return false;
+      }
+      return true;
+    });
+  }, [board.data?.guests, q, status, next2h]);
+  const groups = useMemo(() => groupTasksWithGuests(visible, visibleGuests, eodFirst), [visible, visibleGuests, eodFirst]);
+  const guestTimeGroups = useMemo(() => groupGuestsByTime(visibleGuests, eodFirst), [visibleGuests, eodFirst]);
   const slotSections = useMemo(() => {
     if (status !== 'to_pull' || pullSort === 'tee-time') return null;
     return groupTasksBySlot(visible, pullSort, eodFirst);
@@ -236,7 +271,7 @@ export default function PullListPage() {
         <ListSkeleton />
       ) : board.isError ? (
         <ErrorPanel error={board.error} onRetry={() => board.refetch()} />
-      ) : visible.length === 0 ? (
+      ) : visible.length === 0 && visibleGuests.length === 0 ? (
         <EmptyState
           icon={<ClipboardList className="h-8 w-8" />}
           title={b?.total ? 'Nothing matches' : 'No bags on the sheet'}
@@ -293,7 +328,7 @@ export default function PullListPage() {
             <section key={g.key} data-testid={`group-${g.key}`}>
               <div className={cn('mb-2 flex items-center gap-3 border-b-2 pb-1.5', g.kind === 'pinned' ? 'border-accent' : g.kind === 'range' ? 'border-[hsl(140_40%_38%)]' : 'border-primary/20')}>
                 <h2 className={cn('font-display text-lg font-extrabold uppercase tracking-wide', g.kind === 'pinned' && 'text-accent', g.kind === 'range' && 'text-[hsl(140_45%_26%)]')}>{g.label}</h2>
-                <span className="font-mono text-sm font-semibold text-muted-foreground">{g.tasks.length} {g.tasks.length === 1 ? 'player' : 'players'}</span>
+                <span className="font-mono text-sm font-semibold text-muted-foreground">{g.tasks.length + g.guests.length} {g.tasks.length + g.guests.length === 1 ? 'player' : 'players'}</span>
                 {g.kind === 'tee' && g.tasks.length > 4 && <span className="rounded-full bg-[hsl(46_95%_58%)] px-2 py-0.5 text-xs font-bold uppercase text-primary">Large group</span>}
                 {g.tasks.length > 0 && (
                   <button
@@ -306,17 +341,34 @@ export default function PullListPage() {
                   </button>
                 )}
               </div>
-              {g.tasks.length ? (
+              {g.tasks.length || g.guests.length ? (
                 <div className="space-y-3 pt-2">
                   {g.tasks.map((t, i) => (
                     <TaskCard key={t.id} task={t} index={i} selected={sel.has(t.id)} onSelect={(v) => toggle(t.id, v)} />
                   ))}
+                  {g.guests.map((guest) => <GuestLine key={guest.id} guest={guest} canAddMember={canAddMembers} onAdd={() => setGuestToAdd(guest)} />)}
                 </div>
               ) : (
                 <p className="pt-2 text-sm font-medium text-muted-foreground">No bags</p>
               )}
             </section>
           ))}
+          {slotSections && visibleGuests.length > 0 && (
+            <section data-testid="group-guests">
+              <div className="mb-2 flex items-center gap-3 border-b-2 border-primary/20 pb-1.5">
+                <h2 className="font-display text-lg font-extrabold uppercase tracking-wide">Guests</h2>
+                <span className="font-mono text-sm font-semibold text-muted-foreground">· {visibleGuests.length}</span>
+              </div>
+              <div className="space-y-3 pt-2">
+                {guestTimeGroups.map((group) => (
+                  <div key={group.key} data-testid={`group-${group.key}`}>
+                    <div className="mb-2 border-b border-primary/15 pb-1 font-display text-base font-extrabold uppercase tracking-wide">{group.label}</div>
+                    <div className="space-y-2">{group.guests.map((guest) => <GuestLine key={guest.id} guest={guest} canAddMember={canAddMembers} onAdd={() => setGuestToAdd(guest)} />)}</div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
 
@@ -335,6 +387,23 @@ export default function PullListPage() {
           </div>
         </div>
       )}
+      <AddAsMemberDialog
+        open={!!guestToAdd}
+        onOpenChange={(open) => !open && setGuestToAdd(null)}
+        guestName={guestToAdd?.name ?? ''}
+        pending={addGuestMember.isPending}
+        error={addGuestMember.error}
+        onSubmit={(details: AddMemberDetails) => {
+          if (!guestToAdd) return;
+          addGuestMember.mutate({ data: { date: guestToAdd.date, guestId: guestToAdd.id, ...details } }, {
+            onSuccess: (result) => {
+              toast({ title: 'Guest added as a member', description: result.message });
+              setGuestToAdd(null);
+            },
+            onSettled: () => invalidateAll(queryClient),
+          });
+        }}
+      />
     </div>
   );
 }

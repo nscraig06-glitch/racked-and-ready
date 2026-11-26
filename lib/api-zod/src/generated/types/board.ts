@@ -6,10 +6,12 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { BagTask } from './bagTask';
+import type { BoardGuest } from './boardGuest';
 
 export interface Board {
   date: string;
   tasks: BagTask[];
+  guests: BoardGuest[];
   total: number;
   ready: number;
   pulled?: number;

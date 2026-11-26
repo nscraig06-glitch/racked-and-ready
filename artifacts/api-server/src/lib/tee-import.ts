@@ -1,7 +1,8 @@
 import type { z } from "zod";
+import { createHash } from "node:crypto";
 import type * as V from "@workspace/api-zod";
-import type { Context, Preview, State, Task } from "./operation-types";
-import { actor, assert, log } from "./operation-store";
+import type { Bag, Context, Preview, State, Task } from "./operation-types";
+import { actor, assert, log, supervisor } from "./operation-store";
 import { now, uid } from "./operation-seed";
 import { isTakenHome } from "./bag-workflow";
 
@@ -101,7 +102,29 @@ export function parseTime(value: string): string {
   if (m[3]) hour = (hour % 12) + (m[3].toLowerCase() === "pm" ? 12 : 0);
   return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
 }
-const identity = (r: Preview["rows"][number]) => r.bagId || `guest:${normalizeName(r.playerName)}`;
+const identity = (r: Preview["rows"][number]) => r.bagId
+  || (r.classification === "guest" ? `guest:${r.guestId || normalizeName(r.playerName)}`
+    : r.classification === "new_member" ? `new-slot:${normalizeSlot(r.teeSheetSlot ?? "")}`
+      : `unmatched:${normalizeName(r.playerName)}`);
+function isGuestName(value: string) {
+  const normalized = normalizeName(value);
+  return normalized === "guest"
+    || /^guest of\b/.test(normalized)
+    || /^guest(?: \d+)?$/.test(normalized)
+    || /\bguest(?: \d+)?$/.test(normalized)
+    || /^\s*g\s*[-:.]\s*\S+/i.test(value);
+}
+const hasFullName = (value: string) => normalizeName(value).split(" ").filter(Boolean).length >= 2;
+function stableGuestId(date: string, nameKey: string, occurrence: number) {
+  const digest = createHash("sha256").update(`${date}|${nameKey}|${occurrence}`).digest("hex").slice(0, 20);
+  return `guest-${digest}`;
+}
+function rememberNameAlias(state: State, key: string, bagId: string) {
+  if (!key) return;
+  state.nameAliases ??= {};
+  if (!Object.hasOwn(state.nameAliases, key)) state.nameAliases[key] = bagId;
+  else if (state.nameAliases[key] !== bagId) state.nameAliases[key] = null;
+}
 function resolveSingleBagId(state: State, row: Input["rows"][number]) {
   const bags = state.bags.filter(b => b.active);
   if (row.bagId && bags.some(b => b.id === row.bagId)) return row.bagId;
@@ -128,7 +151,7 @@ function resolveSingleBagId(state: State, row: Input["rows"][number]) {
   const named = eligibleBags.filter(b => normalizeName(b.name) === key);
   return named.length === 1 ? named[0]!.id : "";
 }
-export function preview(state: State, input: Input): Preview {
+export function preview(state: State, input: Input, canCreateMembers = true): Preview {
   validDate(input.date);
   const bags = state.bags.filter(b => b.active);
   const previous = state.imports.filter(v => v.date === input.date).at(-1);
@@ -141,17 +164,46 @@ export function preview(state: State, input: Input): Preview {
     inputRows = [...previous.rows.filter(r => !r.skip && !incomingNames.has(normalizeName(r.playerName)) &&
       !incomingBags.has(r.bagId)), ...input.rows];
   }
+  const previousGuests = (previous?.rows ?? []).filter(r => r.classification === "guest" && r.guestId);
+  const claimedGuestIds = new Set<string>();
+  const guestOccurrences = new Map<string, number>();
+  const assignGuestId = (name: string, time: string, supplied?: string) => {
+    if (supplied) return supplied;
+    const key = normalizeName(name);
+    const occurrence = guestOccurrences.get(key) ?? 0;
+    guestOccurrences.set(key, occurrence + 1);
+    const prior = previousGuests.find(r => !claimedGuestIds.has(r.guestId!) && normalizeName(r.playerName) === key && r.teeTime === time)
+      ?? previousGuests.find(r => !claimedGuestIds.has(r.guestId!) && normalizeName(r.playerName) === key);
+    if (prior?.guestId) {
+      claimedGuestIds.add(prior.guestId);
+      return prior.guestId;
+    }
+    return stableGuestId(input.date, key, occurrence);
+  };
   const seen = new Set<string>();
   const rows: Preview["rows"] = inputRows.map(row => {
+    const rawName = (row.sourceName || row.playerName).trim();
     const parsed = splitNameAndSlot(row.playerName);
-    const playerName = parsed.playerName;
+    const guestAliasId = state.nameAliases?.[normalizeName(rawName)];
+    const guestAliasBag = bags.find(b => b.id === guestAliasId);
+    const guestText = isGuestName(rawName) && !row.makeMember && !guestAliasBag;
+    const playerName = row.makeMember
+      ? row.newMemberName?.trim() || parsed.playerName
+      : guestText ? rawName : parsed.playerName;
     const teeSheetSlot = normalizeSlot(row.slot?.trim() || parsed.slot);
     const time = parseTime(row.teeTime);
     let candidates = row.bagId ? bags.filter(b => b.id === row.bagId) : [];
     let confidence: Preview["rows"][number]["confidence"] = candidates.length ? "exact" : "none";
+    let classification: NonNullable<Preview["rows"][number]["classification"]> = "unmatched";
     let usedAlias = false;
-    let matchedByNumber = false;
-    if (!candidates.length && teeSheetSlot) {
+    if (guestText) {
+      classification = "guest";
+    } else if (!teeSheetSlot && guestAliasBag) {
+      candidates = [guestAliasBag];
+      confidence = "name";
+      classification = "matched_member";
+      usedAlias = true;
+    } else if (!candidates.length && teeSheetSlot) {
       const slotMatches = bags.filter(b => normalizeSlot(b.slot) === teeSheetSlot);
       if (slotMatches.length) {
         const nameKey = normalizeName(playerName);
@@ -161,16 +213,20 @@ export function preview(state: State, input: Input): Preview {
         if (nameMatches.length) {
           candidates = nameMatches;
           confidence = nameMatches.length === 1 ? "exact" : "ambiguous";
+          classification = "matched_member";
         } else {
           candidates = slotMatches;
           confidence = "slot_check";
+          classification = "slot_conflict";
         }
+      } else {
+        classification = "new_member";
       }
     } else if (!candidates.length && row.memberNumber?.trim()) {
       candidates = bags.filter(b => b.memberNumber?.trim() && b.memberNumber.trim() === row.memberNumber?.trim());
       if (candidates.length) {
         confidence = candidates.length === 1 ? "exact" : "ambiguous";
-        matchedByNumber = candidates.length === 1;
+        classification = "matched_member";
       }
     } else if (!candidates.length && !teeSheetSlot) {
       const key = normalizeName(playerName);
@@ -190,37 +246,77 @@ export function preview(state: State, input: Input): Preview {
         const near = bags.filter(b => areCloseNames(playerName, b.name));
         if (near.length) { candidates = near; confidence = "ambiguous"; }
       }
+      if (candidates.length) classification = "matched_member";
+    }
+    if (row.bagId && candidates.length) classification = "matched_member";
+    if (classification === "unmatched" && !teeSheetSlot && !candidates.length) {
+      const knownName = bags.some(b => normalizeName(b.name) === normalizeName(playerName) || areCloseNames(playerName, b.name));
+      if (!knownName) classification = "guest";
     }
     if (candidates.length > 1 && confidence !== "slot_check") confidence = "ambiguous";
     const bag = confidence !== "ambiguous" && confidence !== "slot_check" ? candidates[0] : undefined;
     let error = !playerName.trim() ? "Player name is required" : !time ? "Invalid tee time" : "";
     if (row.bagId && !bag) error = "Selected bag is inactive or no longer exists";
-    const key = bag?.id || normalizeName(playerName);
+    if (classification === "new_member" && row.addToRegistry !== false && canCreateMembers && !hasFullName(playerName)) {
+      error = "Enter a first and last name before adding this member.";
+    }
+    const guestId = classification === "guest" ? assignGuestId(playerName, time || row.teeTime, row.guestId) : undefined;
+    const key = bag?.id
+      || (guestId ? `guest:${guestId}` : classification === "new_member"
+        ? `new-slot:${normalizeSlot(teeSheetSlot)}` : normalizeName(playerName));
     if (seen.has(key) && !row.skip) error = "Duplicate player in this tee sheet";
     if (!row.skip) seen.add(key);
     return {
-      playerName: playerName.trim(), teeTime: time || row.teeTime, memberNumber: row.memberNumber?.trim() ?? "",
-      bagId: bag?.id ?? "", confidence, slot: bag?.slot ?? "", teeSheetSlot, error, candidates,
+      playerName: playerName.trim(), sourceName: rawName, teeTime: time || row.teeTime, memberNumber: row.memberNumber?.trim() ?? "",
+      bagId: bag?.id ?? "", confidence, slot: bag?.slot ?? "", teeSheetSlot, classification,
+      addToRegistry: classification === "new_member" && canCreateMembers && (row.addToRegistry ?? true),
+      ...(guestId ? { guestId } : {}),
+      ...(row.newMemberDescription ? { newMemberDescription: row.newMemberDescription } : {}),
+      error, candidates,
       skip: row.skip ?? false,
     };
   });
-  const old = new Map((previous?.rows ?? []).filter(r => !r.skip && !r.error).map(r => [identity(r), r]));
-  const current = new Map(rows.filter(r => !r.skip && !r.error).map(r => [identity(r), r]));
+  const newMemberSlots = new Set(rows.filter(r => r.classification === "new_member" && !r.skip && r.teeSheetSlot)
+    .map(r => normalizeSlot(r.teeSheetSlot ?? "")));
+  for (const slot of newMemberSlots) {
+    const duplicates = rows.filter(r => r.classification === "new_member" && !r.skip && normalizeSlot(r.teeSheetSlot ?? "") === slot);
+    if (duplicates.length > 1) for (const row of duplicates) row.error = "More than one new member uses this slot. Assign a unique slot to each.";
+  }
+  const old = new Map((previous?.rows ?? []).filter(r => !r.skip && !r.error && r.bagId && r.classification !== "guest")
+    .map(r => [identity(r), r]));
+  const current = new Map(rows.filter(r => !r.skip && !r.error && (
+    r.classification === "matched_member" && !!r.bagId
+    || r.classification === "new_member" && !!r.addToRegistry
+  )).map(r => [identity(r), r]));
   const added: Preview["added"] = [], removed: Preview["removed"] = [], moved: Preview["moved"] = [];
   for (const [key, row] of current) {
     const prior = old.get(key);
-    const change = { name: row.playerName, bagId: row.bagId, slot: row.slot, oldTime: prior?.teeTime ?? "", newTime: row.teeTime };
+    const change = { name: row.playerName, bagId: row.bagId, slot: row.slot || row.teeSheetSlot, oldTime: prior?.teeTime ?? "", newTime: row.teeTime };
     if (!prior) added.push(change);
     else if (prior.teeTime !== row.teeTime) moved.push(change);
   }
   for (const [key, row] of old) if (!current.has(key)) {
     removed.push({ name: row.playerName, bagId: row.bagId, slot: row.slot, oldTime: row.teeTime, newTime: "" });
   }
+  const oldGuests = new Map(previousGuests.filter(r => !r.skip && !r.error).map(r => [r.guestId!, r]));
+  const currentGuests = new Map(rows.filter(r => r.classification === "guest" && r.guestId && !r.skip && !r.error)
+    .map(r => [r.guestId!, r]));
+  const guestAdded: NonNullable<Preview["guestAdded"]> = [];
+  const guestRemoved: NonNullable<Preview["guestRemoved"]> = [];
+  const guestMoved: NonNullable<Preview["guestMoved"]> = [];
+  for (const [id, row] of currentGuests) {
+    const prior = oldGuests.get(id);
+    if (!prior) guestAdded.push({ guestId: id, name: row.playerName, oldTime: "", newTime: row.teeTime });
+    else if (prior.teeTime !== row.teeTime) guestMoved.push({ guestId: id, name: row.playerName, oldTime: prior.teeTime, newTime: row.teeTime });
+  }
+  for (const [id, row] of oldGuests) if (!currentGuests.has(id)) {
+    guestRemoved.push({ guestId: id, name: row.playerName, oldTime: row.teeTime, newTime: "" });
+  }
   return {
-    date: input.date, rows, added, removed, moved,
+    date: input.date, rows, added, removed, moved, guestAdded, guestRemoved, guestMoved,
     matched: rows.filter(r => r.bagId && !r.skip && !r.error).length,
-    noBag: rows.filter(r => r.confidence === "none" && !r.skip && !r.error).length,
-    errors: rows.filter(r => !r.skip && (!!r.error || r.confidence === "ambiguous")).length,
+    noBag: rows.filter(r => r.classification === "unmatched" && !r.skip && !r.error).length,
+    errors: rows.filter(r => !r.skip && (!!r.error || r.confidence === "ambiguous" || r.confidence === "slot_check")).length,
   };
 }
 export function taskForBag(ctx: Context, bagId: string, date: string, time: string, source: Task["source"]): Task {
@@ -232,10 +328,17 @@ export function taskForBag(ctx: Context, bagId: string, date: string, time: stri
     flags: [], updatedAt: now(), updatedBy: actor(ctx).name,
   };
 }
+export function canCreateMembers(ctx: Context) {
+  return ctx.demo || !!ctx.clerkId && !ctx.session.kiosk && !!ctx.actor && ctx.actor.role !== "staff";
+}
 export function commit(ctx: Context, input: Input) {
-  const result = preview(ctx.state, input);
+  const canAddMembers = canCreateMembers(ctx);
+  if (!canAddMembers && input.rows.some(row => row.addToRegistry === true)) supervisor(ctx);
+  const result = preview(ctx.state, input, canAddMembers);
   assert(!result.errors, "Fix or skip invalid rows and confirm ambiguous matches before importing.");
   assert(result.rows.some(r => !r.skip) || result.removed.length, "The tee sheet has no rows to import.");
+  const selectedNewMembers = result.rows.filter(r => r.classification === "new_member" && r.addToRegistry && !r.skip);
+  if (selectedNewMembers.length) supervisor(ctx);
   const state = ctx.state;
   for (const removed of result.removed) {
     for (const task of state.tasks.filter(t => t.bagId === removed.bagId && t.date === input.date && t.source === "tee_sheet")) {
@@ -247,7 +350,33 @@ export function commit(ctx: Context, input: Input) {
       }
     }
   }
-  for (const row of result.rows.filter(r => r.bagId && !r.skip)) {
+  const createdBags = new Map<string, Bag>();
+  const savedRows = result.rows.map(row => {
+    if (row.classification !== "new_member" || !row.addToRegistry || row.skip) return row;
+    const slot = normalizeSlot(row.teeSheetSlot ?? "");
+    assert(slot && hasFullName(row.playerName), "A new member needs a full name and bag slot.");
+    assert(!state.bags.some(b => b.active && normalizeSlot(b.slot) === slot), "That bag slot is already assigned to an active bag.", 409);
+    const bag: Bag = {
+      id: uid(), name: row.playerName, memberNumber: row.memberNumber?.trim() || "",
+      slot, description: row.newMemberDescription?.trim() || "No description yet",
+      active: true, stagingPreference: "On Rack",
+    };
+    state.bags.push(bag);
+    createdBags.set(slot, bag);
+    const task = taskForBag(ctx, bag.id, input.date, row.teeTime, "tee_sheet");
+    task.flags = ["new_member"];
+    task.changedAt = now();
+    state.tasks.push(task);
+    log(ctx, "Added to registry from tee sheet import", `${bag.name} · ${bag.slot}`, bag.id);
+    return { ...row, bagId: bag.id, slot: bag.slot, confidence: "exact" as const, classification: "matched_member" as const, addToRegistry: false };
+  });
+  const added = result.added.map(change => {
+    const bag = createdBags.get(normalizeSlot(change.slot ?? ""));
+    return bag && normalizeName(bag.name) === normalizeName(change.name)
+      ? { ...change, bagId: bag.id, slot: bag.slot }
+      : change;
+  });
+  for (const row of savedRows.filter(r => r.bagId && !r.skip && r.classification === "matched_member")) {
     if (state.bags.some(b => b.id === row.bagId && isTakenHome(b))) continue;
     const normalized = normalizeName(row.playerName);
     if (normalized) {
@@ -260,6 +389,8 @@ export function commit(ctx: Context, input: Input) {
         else if (state.nameAliases[normalized] !== row.bagId) state.nameAliases[normalized] = null;
       }
     }
+    const sourceNameKey = normalizeName(row.sourceName ?? "");
+    if (sourceNameKey && sourceNameKey !== normalized) rememberNameAlias(state, sourceNameKey, row.bagId);
     let task = state.tasks.filter(t => t.bagId === row.bagId && t.date === input.date && t.status !== "taken_home")
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
     if (!task) {
@@ -281,10 +412,43 @@ export function commit(ctx: Context, input: Input) {
   const version = {
     id: uid(), date: input.date, version: state.imports.filter(v => v.date === input.date).length + 1,
     source: input.source, importedAt: now(), importedBy: actor(ctx).name, rowCount: result.rows.filter(r => !r.skip).length,
-    added: result.added, removed: result.removed, moved: result.moved, rows: result.rows,
+    added, removed: result.removed, moved: result.moved, rows: savedRows,
+    guestAdded: result.guestAdded, guestRemoved: result.guestRemoved, guestMoved: result.guestMoved,
   };
   state.imports.push(version);
   if (input.columnMapping) state.columnMapping = input.columnMapping;
   log(ctx, "Tee sheet imported", `${input.date} · v${version.version} · ${result.matched} bags matched · ${result.added.length} added, ${result.removed.length} removed, ${result.moved.length} moved`);
   return version;
+}
+
+export function addGuestAsMember(ctx: Context, input: z.infer<typeof V.AddGuestAsMemberBody>) {
+  supervisor(ctx);
+  validDate(input.date);
+  const version = ctx.state.imports.filter(v => v.date === input.date).at(-1);
+  assert(version, "Import the tee sheet before converting this guest.", 404);
+  const row = version.rows.find(r => r.guestId === input.guestId && r.classification === "guest" && !r.skip && !r.error);
+  assert(row, "This guest is no longer on the tee sheet.", 404);
+  const name = input.name.trim();
+  const slot = normalizeSlot(input.slot);
+  assert(hasFullName(name), "Enter the member's first and last name.");
+  assert(slot, "Enter a bag slot.");
+  assert(!ctx.state.bags.some(b => b.active && normalizeSlot(b.slot) === slot), "That storage slot is already assigned to an active bag.", 409);
+  const bag: Bag = {
+    id: uid(), name, memberNumber: row.memberNumber?.trim() ?? "", slot,
+    description: input.description.trim() || "No description yet", active: true,
+    stagingPreference: "On Rack",
+  };
+  const sourceNameKey = normalizeName(row.sourceName || row.playerName);
+  rememberNameAlias(ctx.state, sourceNameKey, bag.id);
+  ctx.state.bags.push(bag);
+  const task = taskForBag(ctx, bag.id, input.date, row.teeTime, "tee_sheet");
+  task.flags = ["new_member"];
+  task.changedAt = now();
+  ctx.state.tasks.push(task);
+  Object.assign(row, {
+    playerName: name, bagId: bag.id, slot, teeSheetSlot: slot, confidence: "exact" as const,
+    classification: "matched_member" as const, addToRegistry: false, guestId: undefined,
+  });
+  log(ctx, "Guest added as member", `${bag.name} · ${bag.slot}`, bag.id);
+  return { ok: true, message: `${name} added to the registry.` };
 }

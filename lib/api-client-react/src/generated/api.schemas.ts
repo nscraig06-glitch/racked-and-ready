@@ -446,9 +446,17 @@ export interface BagTask {
   updatedBy: string;
 }
 
+export interface BoardGuest {
+  id: string;
+  name: string;
+  date: string;
+  teeTime: string;
+}
+
 export interface Board {
   date: string;
   tasks: BagTask[];
+  guests: BoardGuest[];
   total: number;
   ready: number;
   pulled?: number;
@@ -506,12 +514,18 @@ export interface TaskUpdate {
 
 export interface TeeRow {
   playerName: string;
+  sourceName?: string;
   teeTime: string;
   /** @nullable */
   memberNumber?: string | null;
   /** @nullable */
   slot?: string | null;
   bagId?: string;
+  guestId?: string;
+  addToRegistry?: boolean;
+  makeMember?: boolean;
+  newMemberName?: string;
+  newMemberDescription?: string;
   skip?: boolean;
 }
 
@@ -546,8 +560,20 @@ export const PreviewRowConfidence = {
   none: 'none',
 } as const;
 
+export type PreviewRowClassification = typeof PreviewRowClassification[keyof typeof PreviewRowClassification];
+
+
+export const PreviewRowClassification = {
+  matched_member: 'matched_member',
+  slot_conflict: 'slot_conflict',
+  new_member: 'new_member',
+  guest: 'guest',
+  unmatched: 'unmatched',
+} as const;
+
 export interface PreviewRow {
   playerName: string;
+  sourceName?: string;
   teeTime: string;
   /** @nullable */
   memberNumber?: string | null;
@@ -555,6 +581,10 @@ export interface PreviewRow {
   confidence: PreviewRowConfidence;
   slot: string;
   teeSheetSlot?: string;
+  classification?: PreviewRowClassification;
+  addToRegistry?: boolean;
+  guestId?: string;
+  newMemberDescription?: string;
   error: string;
   candidates: Bag[];
   skip: boolean;
@@ -568,12 +598,22 @@ export interface ImportChange {
   newTime: string;
 }
 
+export interface GuestChange {
+  guestId: string;
+  name: string;
+  oldTime: string;
+  newTime: string;
+}
+
 export interface ImportPreview {
   date: string;
   rows: PreviewRow[];
   added: ImportChange[];
   removed: ImportChange[];
   moved: ImportChange[];
+  guestAdded?: GuestChange[];
+  guestRemoved?: GuestChange[];
+  guestMoved?: GuestChange[];
   matched: number;
   noBag: number;
   errors: number;
@@ -590,6 +630,19 @@ export interface ImportVersion {
   added: ImportChange[];
   removed: ImportChange[];
   moved: ImportChange[];
+  guestAdded?: GuestChange[];
+  guestRemoved?: GuestChange[];
+  guestMoved?: GuestChange[];
+}
+
+export interface GuestMemberInput {
+  date: string;
+  guestId: string;
+  /** @minLength 2 */
+  name: string;
+  /** @minLength 1 */
+  slot: string;
+  description: string;
 }
 
 export type ReportType = typeof ReportType[keyof typeof ReportType];

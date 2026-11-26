@@ -18,7 +18,7 @@ const NEXT: Record<BagStatus, { primary?: BagStatus; secondary?: BagStatus; labe
   taken_home: {},
 };
 
-const FLAG_LABEL: Record<string, string> = { new: 'New', time_changed: 'Time changed', return_to_rack: 'Return to rack' };
+const FLAG_LABEL: Record<string, string> = { new: 'New', new_member: 'New member', time_changed: 'Time changed', return_to_rack: 'Return to rack' };
 
 export function TaskCard({
   task,
@@ -53,7 +53,7 @@ export function TaskCard({
     if (s === 'on_course') return task.status === 'returned';
     return true;
   });
-  const changeFlags = task.flags.filter((f) => f !== 'return_to_rack');
+  const changeFlags = task.flags.filter((f) => f !== 'return_to_rack' && f !== 'new_member');
   const otherFlags = task.flags.filter((f) => f === 'return_to_rack');
 
   return (
@@ -107,6 +107,7 @@ export function TaskCard({
           <span className={cn('font-display font-bold', big ? 'text-2xl' : 'text-lg')} data-testid={`text-name-${task.id}`}>{task.name}</span>
           {cancelled && <span className="flex items-center gap-1 rounded-md bg-accent px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide text-accent-foreground" data-testid={`badge-cancelled-${task.id}`}><Ban className="h-3 w-3" /> Cancelled</span>}
           {isRange && <span className="rounded-md bg-[hsl(140_40%_38%)] px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide text-[hsl(42_45%_97%)]" data-testid={`badge-range-${task.id}`}>Range only</span>}
+          {task.flags.includes('new_member') && <span className="rounded-md bg-[hsl(199_60%_45%/0.14)] px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-wide text-[hsl(199_65%_28%)]" data-testid={`badge-new-member-${task.id}`}>New member</span>}
           {recent && changeFlags.map((f) => (
             <span key={f} className={cn('rounded-md px-1.5 py-0.5 text-xs font-bold uppercase tracking-wide', f === 'time_changed' ? 'bg-[hsl(46_95%_58%)] text-primary' : 'bg-primary/10 text-primary')}>
               {FLAG_LABEL[f] ?? f}

@@ -8,11 +8,17 @@
 
 export interface TeeRow {
   playerName: string;
+  sourceName?: string;
   teeTime: string;
   /** @nullable */
   memberNumber?: string | null;
   /** @nullable */
   slot?: string | null;
   bagId?: string;
+  guestId?: string;
+  addToRegistry?: boolean;
+  makeMember?: boolean;
+  newMemberName?: string;
+  newMemberDescription?: string;
   skip?: boolean;
 }

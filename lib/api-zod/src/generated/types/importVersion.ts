@@ -5,6 +5,7 @@
  * Racked & Ready bag room operations
  * OpenAPI spec version: 1.0.0
  */
+import type { GuestChange } from './guestChange';
 import type { ImportChange } from './importChange';
 
 export interface ImportVersion {
@@ -18,4 +19,7 @@ export interface ImportVersion {
   added: ImportChange[];
   removed: ImportChange[];
   moved: ImportChange[];
+  guestAdded?: GuestChange[];
+  guestRemoved?: GuestChange[];
+  guestMoved?: GuestChange[];
 }

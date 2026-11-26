@@ -355,6 +355,20 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ImportVersion" }
+  /imports/guests/add-member:
+    post:
+      operationId: addGuestAsMember
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GuestMemberInput" }
+      responses:
+        "200":
+          description: Guest added to the registry
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Success" }
   /reports:
     get:
       operationId: getReports
@@ -756,12 +770,21 @@ components:
         flags: { type: array, items: { type: string } }
         updatedAt: { type: string }
         updatedBy: { type: string }
+    BoardGuest:
+      type: object
+      required: [id, name, date, teeTime]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        date: { type: string }
+        teeTime: { type: string }
     Board:
       type: object
-      required: [date, tasks, total, ready, toPull, returned, cleaned, racked, openReports, lastImportAt, importVersion]
+      required: [date, tasks, guests, total, ready, toPull, returned, cleaned, racked, openReports, lastImportAt, importVersion]
       properties:
         date: { type: string }
         tasks: { type: array, items: { $ref: "#/components/schemas/BagTask" } }
+        guests: { type: array, items: { $ref: "#/components/schemas/BoardGuest" } }
         total: { type: integer }
         ready: { type: integer }
         pulled: { type: integer }
@@ -816,10 +839,16 @@ components:
       required: [playerName, teeTime]
       properties:
         playerName: { type: string }
+        sourceName: { type: string }
         teeTime: { type: string }
         memberNumber: { type: string, nullable: true }
         slot: { type: string, nullable: true }
         bagId: { type: string }
+        guestId: { type: string }
+        addToRegistry: { type: boolean }
+        makeMember: { type: boolean }
+        newMemberName: { type: string }
+        newMemberDescription: { type: string }
         skip: { type: boolean }
     ImportInput:
       type: object
@@ -834,12 +863,17 @@ components:
       required: [playerName, teeTime, bagId, confidence, slot, error, candidates, skip]
       properties:
         playerName: { type: string }
+        sourceName: { type: string }
         teeTime: { type: string }
         memberNumber: { type: string, nullable: true }
         bagId: { type: string }
         confidence: { type: string, enum: [exact, name, ambiguous, slot_check, none] }
         slot: { type: string }
         teeSheetSlot: { type: string }
+        classification: { type: string, enum: [matched_member, slot_conflict, new_member, guest, unmatched] }
+        addToRegistry: { type: boolean }
+        guestId: { type: string }
+        newMemberDescription: { type: string }
         error: { type: string }
         candidates: { type: array, items: { $ref: "#/components/schemas/Bag" } }
         skip: { type: boolean }
@@ -861,6 +895,9 @@ components:
         added: { type: array, items: { $ref: "#/components/schemas/ImportChange" } }
         removed: { type: array, items: { $ref: "#/components/schemas/ImportChange" } }
         moved: { type: array, items: { $ref: "#/components/schemas/ImportChange" } }
+        guestAdded: { type: array, items: { $ref: "#/components/schemas/GuestChange" } }
+        guestRemoved: { type: array, items: { $ref: "#/components/schemas/GuestChange" } }
+        guestMoved: { type: array, items: { $ref: "#/components/schemas/GuestChange" } }
         matched: { type: integer }
         noBag: { type: integer }
         errors: { type: integer }
@@ -878,6 +915,26 @@ components:
         added: { type: array, items: { $ref: "#/components/schemas/ImportChange" } }
         removed: { type: array, items: { $ref: "#/components/schemas/ImportChange" } }
         moved: { type: array, items: { $ref: "#/components/schemas/ImportChange" } }
+        guestAdded: { type: array, items: { $ref: "#/components/schemas/GuestChange" } }
+        guestRemoved: { type: array, items: { $ref: "#/components/schemas/GuestChange" } }
+        guestMoved: { type: array, items: { $ref: "#/components/schemas/GuestChange" } }
+    GuestChange:
+      type: object
+      required: [guestId, name, oldTime, newTime]
+      properties:
+        guestId: { type: string }
+        name: { type: string }
+        oldTime: { type: string }
+        newTime: { type: string }
+    GuestMemberInput:
+      type: object
+      required: [date, guestId, name, slot, description]
+      properties:
+        date: { type: string }
+        guestId: { type: string }
+        name: { type: string, minLength: 2 }
+        slot: { type: string, minLength: 1 }
+        description: { type: string }
     Report:
       type: object
       required: [id, type, bagId, name, slot, foundSlot, date, note, reportedBy, reportedAt, linkedStaff, linkedAt, resolved]

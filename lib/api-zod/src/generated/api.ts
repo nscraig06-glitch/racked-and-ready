@@ -706,6 +706,12 @@ export const GetBoardResponse = zod.object({
   "updatedAt": zod.string(),
   "updatedBy": zod.string()
 })),
+  "guests": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "date": zod.string(),
+  "teeTime": zod.string()
+})),
   "total": zod.number().int(),
   "ready": zod.number().int(),
   "pulled": zod.number().int().optional(),
@@ -824,10 +830,16 @@ export const PreviewImportBody = zod.object({
   "source": zod.enum(['csv', 'xlsx', 'paste', 'manual']),
   "rows": zod.array(zod.object({
   "playerName": zod.string(),
+  "sourceName": zod.string().optional(),
   "teeTime": zod.string(),
   "memberNumber": zod.string().nullish(),
   "slot": zod.string().nullish(),
   "bagId": zod.string().optional(),
+  "guestId": zod.string().optional(),
+  "addToRegistry": zod.boolean().optional(),
+  "makeMember": zod.boolean().optional(),
+  "newMemberName": zod.string().optional(),
+  "newMemberDescription": zod.string().optional(),
   "skip": zod.boolean().optional()
 })).max(previewImportBodyRowsMax),
   "columnMapping": zod.record(zod.string(), zod.string()).optional()
@@ -837,12 +849,17 @@ export const PreviewImportResponse = zod.object({
   "date": zod.string(),
   "rows": zod.array(zod.object({
   "playerName": zod.string(),
+  "sourceName": zod.string().optional(),
   "teeTime": zod.string(),
   "memberNumber": zod.string().nullish(),
   "bagId": zod.string(),
   "confidence": zod.enum(['exact', 'name', 'ambiguous', 'slot_check', 'none']),
   "slot": zod.string(),
   "teeSheetSlot": zod.string().optional(),
+  "classification": zod.enum(['matched_member', 'slot_conflict', 'new_member', 'guest', 'unmatched']).optional(),
+  "addToRegistry": zod.boolean().optional(),
+  "guestId": zod.string().optional(),
+  "newMemberDescription": zod.string().optional(),
   "error": zod.string(),
   "candidates": zod.array(zod.object({
   "id": zod.string(),
@@ -879,6 +896,24 @@ export const PreviewImportResponse = zod.object({
   "oldTime": zod.string(),
   "newTime": zod.string()
 })),
+  "guestAdded": zod.array(zod.object({
+  "guestId": zod.string(),
+  "name": zod.string(),
+  "oldTime": zod.string(),
+  "newTime": zod.string()
+})).optional(),
+  "guestRemoved": zod.array(zod.object({
+  "guestId": zod.string(),
+  "name": zod.string(),
+  "oldTime": zod.string(),
+  "newTime": zod.string()
+})).optional(),
+  "guestMoved": zod.array(zod.object({
+  "guestId": zod.string(),
+  "name": zod.string(),
+  "oldTime": zod.string(),
+  "newTime": zod.string()
+})).optional(),
   "matched": zod.number().int(),
   "noBag": zod.number().int(),
   "errors": zod.number().int()
@@ -917,7 +952,25 @@ export const GetImportsResponseItem = zod.object({
   "slot": zod.string().optional(),
   "oldTime": zod.string(),
   "newTime": zod.string()
-}))
+})),
+  "guestAdded": zod.array(zod.object({
+  "guestId": zod.string(),
+  "name": zod.string(),
+  "oldTime": zod.string(),
+  "newTime": zod.string()
+})).optional(),
+  "guestRemoved": zod.array(zod.object({
+  "guestId": zod.string(),
+  "name": zod.string(),
+  "oldTime": zod.string(),
+  "newTime": zod.string()
+})).optional(),
+  "guestMoved": zod.array(zod.object({
+  "guestId": zod.string(),
+  "name": zod.string(),
+  "oldTime": zod.string(),
+  "newTime": zod.string()
+})).optional()
 })
 export const GetImportsResponse = zod.array(GetImportsResponseItem)
 
@@ -931,10 +984,16 @@ export const CommitImportBody = zod.object({
   "source": zod.enum(['csv', 'xlsx', 'paste', 'manual']),
   "rows": zod.array(zod.object({
   "playerName": zod.string(),
+  "sourceName": zod.string().optional(),
   "teeTime": zod.string(),
   "memberNumber": zod.string().nullish(),
   "slot": zod.string().nullish(),
   "bagId": zod.string().optional(),
+  "guestId": zod.string().optional(),
+  "addToRegistry": zod.boolean().optional(),
+  "makeMember": zod.boolean().optional(),
+  "newMemberName": zod.string().optional(),
+  "newMemberDescription": zod.string().optional(),
   "skip": zod.boolean().optional()
 })).max(commitImportBodyRowsMax),
   "columnMapping": zod.record(zod.string(), zod.string()).optional()
@@ -968,7 +1027,44 @@ export const CommitImportResponse = zod.object({
   "slot": zod.string().optional(),
   "oldTime": zod.string(),
   "newTime": zod.string()
-}))
+})),
+  "guestAdded": zod.array(zod.object({
+  "guestId": zod.string(),
+  "name": zod.string(),
+  "oldTime": zod.string(),
+  "newTime": zod.string()
+})).optional(),
+  "guestRemoved": zod.array(zod.object({
+  "guestId": zod.string(),
+  "name": zod.string(),
+  "oldTime": zod.string(),
+  "newTime": zod.string()
+})).optional(),
+  "guestMoved": zod.array(zod.object({
+  "guestId": zod.string(),
+  "name": zod.string(),
+  "oldTime": zod.string(),
+  "newTime": zod.string()
+})).optional()
+})
+
+
+export const addGuestAsMemberBodyNameMin = 2;
+
+
+
+
+export const AddGuestAsMemberBody = zod.object({
+  "date": zod.string(),
+  "guestId": zod.string(),
+  "name": zod.string().min(addGuestAsMemberBodyNameMin),
+  "slot": zod.string().min(1),
+  "description": zod.string()
+})
+
+export const AddGuestAsMemberResponse = zod.object({
+  "ok": zod.boolean(),
+  "message": zod.string()
 })
 
 

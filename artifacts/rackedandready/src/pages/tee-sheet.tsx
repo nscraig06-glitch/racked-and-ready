@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   useGetImports, getGetImportsQueryKey, usePreviewImport, useCommitImport,
-  type ImportInputSource, type ImportPreview, type TeeRow, type ImportChange,
+  type ImportInputSource, type ImportPreview, type TeeRow, type ImportChange, type GuestChange,
 } from '@workspace/api-client-react';
 import { Upload, ClipboardPaste, Plus, Trash2, ArrowRight, Check, History, AlertTriangle, FileSpreadsheet, Download, Lock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils';
 import { CSV_HEADERS, HEADER_ALIASES, downloadCsvTemplate, fmtStamp, fmtTime, headerKey, invalidateAll, normalizeTime, parseDelimited } from '@/lib/ops';
 import { DateNav, EmptyState, ErrorPanel, InlineError, ListSkeleton, PageHeader, SlotTag } from '@/components/kit';
 import { useWorkspace, isSupervisor } from '@/hooks/use-workspace';
+import { AddAsMemberDialog, type AddMemberDetails } from '@/components/add-as-member-dialog';
 import { useDateParam } from '@/pages/pull-list';
 
 const FIELDS = [
@@ -89,6 +90,23 @@ function Changes({ title, items, tone }: { title: string; items: ImportChange[];
   );
 }
 
+function GuestChanges({ title, items }: { title: string; items: GuestChange[] }) {
+  if (!items.length) return null;
+  return (
+    <div className="rounded-2xl border border-dashed bg-muted/30 p-3">
+      <div className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-muted-foreground">{title} ({items.length})</div>
+      <ul className="space-y-1 text-sm">
+        {items.map((guest) => (
+          <li key={guest.guestId} className="flex justify-between gap-2">
+            <span className="font-semibold">{guest.name}</span>
+            <span className="font-mono text-muted-foreground">{guest.oldTime && fmtTime(guest.oldTime)}{guest.oldTime && guest.newTime && ' > '}{guest.newTime && fmtTime(guest.newTime)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export default function TeeSheetPage() {
   const [date, setDate] = useDateParam();
   const { data: ws } = useWorkspace();
@@ -119,6 +137,7 @@ export default function TeeSheetPage() {
 
 export function ImportFlow({ date, onDone, csvOnly }: { date: string; onDone: () => void; csvOnly?: boolean }) {
   const { data: ws } = useWorkspace();
+  const canAddMembers = !!ws && (ws.demo || isSupervisor(ws.role));
   const [table, setTable] = useState<Table | null>(null);
   const [source, setSource] = useState<ImportInputSource>('csv');
   const [paste, setPaste] = useState('');
@@ -220,7 +239,7 @@ export function ImportFlow({ date, onDone, csvOnly }: { date: string; onDone: ()
         <p className="mt-3 text-sm text-muted-foreground">{table.rows.length} rows read. Mapping is saved for next time when you commit.</p>
       </section>
       {rows.length > 0 ? (
-        <PreviewCommit date={date} source={source} baseRows={rows} columnMapping={mapping} onDone={onDone} />
+        <PreviewCommit date={date} source={source} baseRows={rows} columnMapping={mapping} canAddMembers={canAddMembers} onDone={onDone} />
       ) : (
         <InlineError error={new Error('Map Player name and Tee time to continue.')} />
       )}
@@ -262,12 +281,12 @@ function ManualFlow({ date, onDone }: { date: string; onDone: () => void }) {
           </Button>
         </div>
       </section>
-      {ready && <PreviewCommit date={date} source="manual" baseRows={ready} onDone={onDone} />}
+      {ready && <PreviewCommit date={date} source="manual" baseRows={ready} canAddMembers onDone={onDone} />}
     </div>
   );
 }
 
-function PreviewCommit({ date, source, baseRows, columnMapping, onDone }: { date: string; source: ImportInputSource; baseRows: TeeRow[]; columnMapping?: Record<string, string>; onDone: () => void }) {
+function PreviewCommit({ date, source, baseRows, columnMapping, canAddMembers = false, onDone }: { date: string; source: ImportInputSource; baseRows: TeeRow[]; columnMapping?: Record<string, string>; canAddMembers?: boolean; onDone: () => void }) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const previewM = usePreviewImport();
@@ -275,6 +294,7 @@ function PreviewCommit({ date, source, baseRows, columnMapping, onDone }: { date
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [edits, setEdits] = useState<TeeRow[]>(baseRows);
   const [key, setKey] = useState(() => JSON.stringify(baseRows));
+  const [guestToAddIndex, setGuestToAddIndex] = useState<number | null>(null);
 
   const incoming = JSON.stringify(baseRows);
   if (incoming !== key) {
@@ -288,12 +308,20 @@ function PreviewCommit({ date, source, baseRows, columnMapping, onDone }: { date
     previewM.mutate({ data: { date, source, rows, columnMapping } }, {
       onSuccess: (p) => {
         setPreview(p);
-        setEdits(p.rows.map((r, i) => ({ playerName: r.playerName, teeTime: r.teeTime, memberNumber: r.memberNumber || undefined, slot: r.teeSheetSlot || undefined, bagId: r.bagId || undefined, skip: r.skip || rows[i]?.skip })));
+        setEdits(p.rows.map((r, i) => ({
+          playerName: r.playerName, sourceName: r.sourceName, teeTime: r.teeTime, memberNumber: r.memberNumber || undefined,
+          slot: r.teeSheetSlot || undefined, bagId: r.bagId || undefined, guestId: r.guestId,
+          addToRegistry: r.addToRegistry, makeMember: rows[i]?.makeMember,
+          newMemberName: rows[i]?.newMemberName, newMemberDescription: r.newMemberDescription ?? rows[i]?.newMemberDescription,
+          skip: r.skip || rows[i]?.skip,
+        })));
       },
     });
 
   const upd = (i: number, patch: Partial<TeeRow>) => setEdits((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const unresolved = preview ? preview.rows.filter((r, i) => !edits[i]?.skip && (r.error || ((r.confidence === 'ambiguous' || r.confidence === 'slot_check') && !edits[i]?.bagId))).length : 0;
+  const newMembers = preview?.rows.map((row, index) => ({ row, index })).filter(({ row }) => row.classification === 'new_member') ?? [];
+  const guests = preview?.rows.map((row, index) => ({ row, index })).filter(({ row }) => row.classification === 'guest') ?? [];
 
   return (
     <section className="rise space-y-4">
@@ -317,8 +345,60 @@ function PreviewCommit({ date, source, baseRows, columnMapping, onDone }: { date
             <Changes title="Moved" items={preview.moved} tone="text-[hsl(38_70%_30%)]" />
             <Changes title="Removed" items={preview.removed} tone="text-accent" />
           </div>
+          {(preview.guestAdded?.length || preview.guestRemoved?.length || preview.guestMoved?.length) ? (
+            <section className="space-y-2 rounded-2xl border border-dashed bg-muted/20 p-3" data-testid="guest-change-summary">
+              <h3 className="font-display text-lg font-bold">Guests</h3>
+              <div className="grid gap-3 md:grid-cols-3">
+                <GuestChanges title="Added" items={preview.guestAdded ?? []} />
+                <GuestChanges title="Moved" items={preview.guestMoved ?? []} />
+                <GuestChanges title="Removed" items={preview.guestRemoved ?? []} />
+              </div>
+            </section>
+          ) : null}
+          {newMembers.length > 0 && (
+            <section className="space-y-2 rounded-2xl border-2 border-primary/20 bg-card p-4" data-testid="section-new-members">
+              <div>
+                <h3 className="font-display text-xl font-extrabold">New members</h3>
+                <p className="text-sm text-muted-foreground">{canAddMembers ? 'Will be added to the Bag Registry' : 'A supervisor must add these members to the Bag Registry.'}</p>
+              </div>
+              {newMembers.map(({ row, index }) => {
+                const edit = edits[index] ?? { playerName: row.playerName, teeTime: row.teeTime };
+                const checked = canAddMembers && (edit.addToRegistry ?? row.addToRegistry ?? true);
+                return (
+                  <div key={index} className={cn('flex flex-wrap items-center gap-3 rounded-xl border p-3', row.error && 'border-2 border-accent/60', edit.skip && 'opacity-50')} data-testid={`row-new-member-${index}`}>
+                    <span className="w-16 font-mono font-bold">{fmtTime(row.teeTime)}</span>
+                    <Input className="h-11 min-w-32 flex-1 text-base" value={edit.playerName} onChange={(event) => upd(index, { playerName: event.target.value, ...(edit.makeMember ? { newMemberName: event.target.value } : {}) })} aria-label="New member name" />
+                    <Input className="h-11 w-32 font-mono text-base" value={edit.slot ?? row.teeSheetSlot ?? ''} onChange={(event) => upd(index, { slot: event.target.value })} aria-label="New member bag slot" />
+                    {canAddMembers ? (
+                      <label className="flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm font-semibold">
+                        <input type="checkbox" checked={checked} onChange={(event) => upd(index, { addToRegistry: event.target.checked })} data-testid={`checkbox-add-new-member-${index}`} />
+                        Add to registry
+                      </label>
+                    ) : <span className="text-sm font-semibold text-muted-foreground">Supervisor action required</span>}
+                    {row.error && <span className="w-full text-sm font-semibold text-accent"><AlertTriangle className="mr-1 inline h-4 w-4" />{row.error}</span>}
+                  </div>
+                );
+              })}
+            </section>
+          )}
+          {guests.length > 0 && (
+            <section className="space-y-2 rounded-2xl border border-dashed bg-muted/20 p-4" data-testid="section-import-guests">
+              <div>
+                <h3 className="font-display text-xl font-extrabold">Guests (no bag on file)</h3>
+                <p className="text-sm text-muted-foreground">For information only. Guests are not added to the Bag Registry or pull list.</p>
+              </div>
+              {guests.map(({ row, index }) => (
+                <div key={row.guestId ?? index} className="flex flex-wrap items-center gap-3 rounded-xl border bg-background p-3" data-testid={`row-import-guest-${index}`}>
+                  <span className="w-16 font-mono font-semibold">{fmtTime(row.teeTime)}</span>
+                  <span className="min-w-32 flex-1 font-semibold">{row.playerName}</span>
+                  <span className="rounded-md border bg-muted px-2 py-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">Guest</span>
+                  {canAddMembers && <Button variant="outline" size="sm" onClick={() => setGuestToAddIndex(index)}>Add as member</Button>}
+                </div>
+              ))}
+            </section>
+          )}
           <div className="space-y-2">
-            {preview.rows.map((r, i) => {
+            {preview.rows.map((r, i) => ({ row: r, index: i })).filter(({ row }) => row.classification !== 'new_member' && row.classification !== 'guest').map(({ row: r, index: i }) => {
               const e = edits[i] ?? { playerName: r.playerName, teeTime: r.teeTime };
               const bad = !!r.error;
               const amb = r.confidence === 'ambiguous';
@@ -365,6 +445,20 @@ function PreviewCommit({ date, source, baseRows, columnMapping, onDone }: { date
             })}
           </div>
           <InlineError error={previewM.error || commitM.error} />
+          <AddAsMemberDialog
+            open={guestToAddIndex !== null}
+            onOpenChange={(open) => !open && setGuestToAddIndex(null)}
+            guestName={guestToAddIndex === null ? '' : preview.rows[guestToAddIndex]?.playerName ?? ''}
+            onSubmit={(details: AddMemberDetails) => {
+              if (guestToAddIndex === null) return;
+              const next = finalRows().map((row, index) => index === guestToAddIndex ? {
+                ...row, makeMember: true, newMemberName: details.name, slot: details.slot,
+                newMemberDescription: details.description, addToRegistry: true, guestId: undefined,
+              } : row);
+              setGuestToAddIndex(null);
+              runPreview(next);
+            }}
+          />
           <div className="sticky bottom-20 flex flex-wrap items-center gap-2 rounded-2xl bg-primary p-3 text-primary-foreground lg:bottom-4">
             <span className="flex-1 px-2 font-semibold">{unresolved ? `${unresolved} row(s) need a fix, pick, or skip` : 'Ready to commit. Existing statuses are kept.'}</span>
             <Button variant="ghost" className="text-primary-foreground" disabled={previewM.isPending} onClick={() => runPreview()} data-testid="button-repreview">Re-check</Button>
@@ -408,14 +502,28 @@ function VersionHistory({ date }: { date: string }) {
             <span className="text-muted-foreground"><History className="mr-1 inline h-4 w-4" />{fmtStamp(v.importedAt)} by {v.importedBy}</span>
             <span className="text-muted-foreground">{v.rowCount} rows</span>
           </div>
-          {v.added.length + v.removed.length + v.moved.length === 0 ? (
+          {v.added.length + v.removed.length + v.moved.length === 0 && !(v.guestAdded?.length || v.guestRemoved?.length || v.guestMoved?.length) ? (
             <p className="text-muted-foreground">No changes from the previous version.</p>
           ) : (
-            <div className="grid gap-3 md:grid-cols-3">
-              <Changes title="Added" items={v.added} tone="text-[hsl(172_50%_28%)]" />
-              <Changes title="Moved" items={v.moved} tone="text-[hsl(38_70%_30%)]" />
-              <Changes title="Removed" items={v.removed} tone="text-accent" />
-            </div>
+            <>
+              {v.added.length + v.removed.length + v.moved.length > 0 && (
+                <div className="grid gap-3 md:grid-cols-3">
+                  <Changes title="Added" items={v.added} tone="text-[hsl(172_50%_28%)]" />
+                  <Changes title="Moved" items={v.moved} tone="text-[hsl(38_70%_30%)]" />
+                  <Changes title="Removed" items={v.removed} tone="text-accent" />
+                </div>
+              )}
+              {(v.guestAdded?.length || v.guestRemoved?.length || v.guestMoved?.length) ? (
+                <section className="mt-3 space-y-2 rounded-2xl border border-dashed bg-muted/20 p-3">
+                  <h3 className="font-display text-lg font-bold">Guests</h3>
+                  <div className="grid gap-3 md:grid-cols-3">
+                    <GuestChanges title="Added" items={v.guestAdded ?? []} />
+                    <GuestChanges title="Moved" items={v.guestMoved ?? []} />
+                    <GuestChanges title="Removed" items={v.guestRemoved ?? []} />
+                  </div>
+                </section>
+              ) : null}
+            </>
           )}
         </li>
       ))}

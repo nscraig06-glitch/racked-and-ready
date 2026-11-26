@@ -85,6 +85,52 @@ export function groupTasks(tasks: BagTask[], eodFirst = false): TaskGroup[] {
   return out;
 }
 
+export type GuestTeeRow = { id: string; name: string; date: string; teeTime: string };
+export type GuestTimeGroup = { key: string; label: string; time: string; guests: GuestTeeRow[] };
+export type TaskGroupWithGuests = TaskGroup & { guests: GuestTeeRow[] };
+
+export function groupGuestsByTime(guests: GuestTeeRow[], latestFirst = false): GuestTimeGroup[] {
+  const byTime = new Map<string, GuestTeeRow[]>();
+  for (const guest of guests) byTime.set(guest.teeTime || '', [...(byTime.get(guest.teeTime || '') ?? []), guest]);
+  const times = [...byTime.keys()].sort((a, b) => minutesOf(a) - minutesOf(b) || a.localeCompare(b));
+  if (latestFirst) times.reverse();
+  return times.map((time, i) => ({
+    key: `guest-time-${i}`,
+    label: time ? `${fmtTime(time)} foursome` : 'No tee time',
+    time,
+    guests: byTime.get(time)!.slice().sort((a, b) => a.name.localeCompare(b.name)),
+  }));
+}
+
+export function groupTasksWithGuests(
+  tasks: BagTask[], guests: GuestTeeRow[], latestFirst = false,
+): TaskGroupWithGuests[] {
+  const taskGroups = groupTasks(tasks, latestFirst);
+  const pinned = taskGroups.filter(group => group.kind === 'pinned').map(group => ({ ...group, guests: [] }));
+  const range = taskGroups.filter(group => group.kind === 'range').map(group => ({ ...group, guests: [] }));
+  const teeGroups = new Map<string, BagTask[]>();
+  for (const group of taskGroups.filter(group => group.kind === 'tee')) {
+    teeGroups.set(group.time ?? '', group.tasks);
+  }
+  const guestsByTime = new Map<string, GuestTeeRow[]>();
+  for (const guest of guests) guestsByTime.set(guest.teeTime || '', [...(guestsByTime.get(guest.teeTime || '') ?? []), guest]);
+  const times = [...new Set([...teeGroups.keys(), ...guestsByTime.keys()])]
+    .sort((a, b) => minutesOf(a) - minutesOf(b) || a.localeCompare(b));
+  if (latestFirst) times.reverse();
+  return [
+    ...pinned,
+    ...times.map((time, i) => ({
+      key: `tee-${time || 'none'}-${i}`,
+      kind: 'tee' as const,
+      time,
+      label: time ? `${fmtTime(time)} foursome` : 'No tee time',
+      tasks: teeGroups.get(time) ?? [],
+      guests: (guestsByTime.get(time) ?? []).slice().sort((a, b) => a.name.localeCompare(b.name)),
+    })),
+    ...range,
+  ];
+}
+
 export type SlotTaskGroup = { key: string; label: string; kind: 'pinned' | 'tee'; tasks: BagTask[] };
 export type SlotTaskSection = {
   key: 'numbered-slots' | 'lettered-slots';

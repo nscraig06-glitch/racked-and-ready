@@ -39,8 +39,11 @@ export function boardFor(ctx: Context, query: unknown) {
     return Number(bRequest) - Number(aRequest) || a.teeTime.localeCompare(b.teeTime);
   });
   const latest = ctx.state.imports.filter(v => v.date === date).at(-1);
+  const guests = (latest?.rows ?? [])
+    .filter(row => row.classification === "guest" && row.guestId && !row.skip && !row.error)
+    .map(row => ({ id: row.guestId!, name: row.playerName, date, teeTime: row.teeTime }));
   return {
-    date, tasks, total: tasks.length, ready: tasks.filter(t => ["pulled", "staged"].includes(t.status)).length,
+    date, tasks, guests, total: tasks.length, ready: tasks.filter(t => ["pulled", "staged"].includes(t.status)).length,
     pulled: tasks.filter(t => t.status === "pulled").length, staged: tasks.filter(t => t.status === "staged").length,
     toPull: tasks.filter(t => t.status === "to_pull" && !t.cancelled).length, returned: tasks.filter(t => t.status === "returned").length,
     cleaned: tasks.filter(t => t.status === "cleaned").length, racked: tasks.filter(t => t.status === "racked").length,
