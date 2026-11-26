@@ -400,8 +400,11 @@ export interface BagInput {
   stagingPreference?: BagInputStagingPreference;
 }
 
+export type RegistryInputColumnMapping = {[key: string]: string};
+
 export interface RegistryInput {
   bags: BagInput[];
+  columnMapping?: RegistryInputColumnMapping;
 }
 
 export type BagTaskSource = typeof BagTaskSource[keyof typeof BagTaskSource];

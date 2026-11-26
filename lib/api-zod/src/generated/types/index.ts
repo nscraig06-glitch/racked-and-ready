@@ -57,6 +57,7 @@ export * from './previewRowClassification';
 export * from './previewRowConfidence';
 export * from './questionInput';
 export * from './registryInput';
+export * from './registryInputColumnMapping';
 export * from './report';
 export * from './reportInput';
 export * from './reportInputType';

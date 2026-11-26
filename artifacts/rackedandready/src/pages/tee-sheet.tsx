@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-  useGetImports, getGetImportsQueryKey, usePreviewImport, useCommitImport,
+  useGetImports, getGetImportsQueryKey, useGetBags, getGetBagsQueryKey, usePreviewImport, useCommitImport,
   type ImportInputSource, type ImportPreview, type TeeRow, type ImportChange, type GuestChange,
 } from '@workspace/api-client-react';
 import { Upload, ClipboardPaste, Plus, Trash2, ArrowRight, Check, History, AlertTriangle, FileSpreadsheet, Download, Lock } from 'lucide-react';
@@ -12,12 +12,15 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { CSV_HEADERS, HEADER_ALIASES, downloadCsvTemplate, fmtStamp, fmtTime, headerKey, invalidateAll, normalizeTime, parseDelimited } from '@/lib/ops';
+import { CSV_HEADERS, downloadCsvTemplate, fmtStamp, fmtTime, invalidateAll, normalizeTime, parseDelimited } from '@/lib/ops';
 import { DateNav, EmptyState, ErrorPanel, InlineError, ListSkeleton, PageHeader, SlotTag } from '@/components/kit';
 import { useWorkspace, isSupervisor } from '@/hooks/use-workspace';
 import { AddAsMemberDialog, type AddMemberDetails } from '@/components/add-as-member-dialog';
 import { useDateParam } from '@/pages/pull-list';
+import { ImportColumnMapper } from '@/components/import-column-mapper';
+import { buildImportTable, saveHeaderlessMapping, type ImportField } from '@/lib/import-mapping';
 
+type Table = { rawRows: unknown[][] };
 const FIELDS = [
   { key: 'playerName', label: 'Player name', required: true },
   { key: 'teeTime', label: 'Tee time', required: true },
@@ -25,28 +28,6 @@ const FIELDS = [
   { key: 'slot', label: 'Bag slot', required: false },
 ] as const;
 const NONE = '__none';
-
-type Table = { headers: string[]; rows: unknown[][] };
-
-function guess(headers: string[], saved: Record<string, string>): Record<string, string> {
-  const out: Record<string, string> = {};
-  const keys = headers.map(headerKey);
-  const used = new Set<number>();
-  (Object.keys(HEADER_ALIASES) as (keyof typeof HEADER_ALIASES)[]).forEach((k) => {
-    if (saved[k] && headers.includes(saved[k])) { out[k] = saved[k]; used.add(headers.indexOf(saved[k])); }
-  });
-  // exact alias matches first, in priority order, then loose contains
-  for (const pass of ['exact', 'loose'] as const) {
-    (Object.keys(HEADER_ALIASES) as (keyof typeof HEADER_ALIASES)[]).forEach((k) => {
-      if (out[k]) return;
-      for (const alias of HEADER_ALIASES[k]) {
-        const i = keys.findIndex((h, j) => !used.has(j) && (pass === 'exact' ? h === alias : alias.length > 2 && h.includes(alias)));
-        if (i >= 0) { out[k] = headers[i]; used.add(i); return; }
-      }
-    });
-  }
-  return out;
-}
 
 function CsvGuide({ staffOnly = false }: { staffOnly?: boolean }) {
   return (
@@ -138,19 +119,35 @@ export default function TeeSheetPage() {
 export function ImportFlow({ date, onDone, csvOnly }: { date: string; onDone: () => void; csvOnly?: boolean }) {
   const { data: ws } = useWorkspace();
   const canAddMembers = !!ws && (ws.demo || isSupervisor(ws.role));
+  const bagsQuery = useGetBags({ query: { queryKey: getGetBagsQueryKey() } });
+  const mappingKind = csvOnly ? 'tee-sheet-staff' : 'tee-sheet';
   const [table, setTable] = useState<Table | null>(null);
   const [source, setSource] = useState<ImportInputSource>('csv');
   const [paste, setPaste] = useState('');
-  const [mapping, setMapping] = useState<Record<string, string>>({});
+  const [mapping, setMapping] = useState<Partial<Record<ImportField, string>>>({});
+  const [headerChoice, setHeaderChoice] = useState<boolean | undefined>(undefined);
+  const [editingSavedMapping, setEditingSavedMapping] = useState(true);
   const [parseErr, setParseErr] = useState<string | null>(null);
   const [fileName, setFileName] = useState('');
+  const bagMatchKey = JSON.stringify((bagsQuery.data ?? []).map((bag) => [bag.slot, bag.memberNumber ?? '']));
+  const savedMappingKey = JSON.stringify(ws?.columnMapping ?? {});
+  const tableView = useMemo(
+    () => table ? buildImportTable(table.rawRows, ws?.columnMapping ?? {}, mappingKind, bagsQuery.data ?? [], headerChoice) : null,
+    [table, ws?.columnMapping, mappingKind, bagsQuery.data, bagMatchKey, headerChoice],
+  );
 
   const load = (t: Table, src: ImportInputSource) => {
     setTable(t);
     setSource(src);
-    setMapping(guess(t.headers, ws?.columnMapping ?? {}));
+    setHeaderChoice(undefined);
     setParseErr(null);
   };
+
+  useEffect(() => {
+    if (!tableView) return;
+    setMapping(tableView.mapping);
+    setEditingSavedMapping(!tableView.usedSavedMapping);
+  }, [table, headerChoice, savedMappingKey, bagMatchKey]);
 
   const onFile = async (f: File) => {
     setFileName(f.name);
@@ -159,13 +156,13 @@ export function ImportFlow({ date, onDone, csvOnly }: { date: string; onDone: ()
       if (/\.xlsx$/i.test(f.name)) {
         const mod = await import('read-excel-file/browser');
         const raw = (await mod.readSheet(f)) as unknown as unknown[][];
-        const data = raw.filter((r) => r.some((c) => c !== null && c !== ''));
-        if (data.length < 2) throw new Error('The sheet has no data rows.');
-        load({ headers: data[0].map((h) => String(h ?? '').trim()), rows: data.slice(1) }, 'xlsx');
+        const data = raw.filter((r) => r.some((c) => c != null && String(c).trim() !== ''));
+        if (!data.length) throw new Error('The sheet has no data rows.');
+        load({ rawRows: data }, 'xlsx');
       } else {
         const rows = parseDelimited(await f.text());
-        if (rows.length < 2) throw new Error('The file has no data rows.');
-        load({ headers: rows[0], rows: rows.slice(1) }, 'csv');
+        if (!rows.length) throw new Error('The file has no data rows.');
+        load({ rawRows: rows }, 'csv');
       }
     } catch (e) {
       setParseErr(e instanceof Error ? e.message : 'Could not read that file');
@@ -173,17 +170,28 @@ export function ImportFlow({ date, onDone, csvOnly }: { date: string; onDone: ()
   };
 
   const rows: TeeRow[] = useMemo(() => {
-    if (!table) return [];
-    const idx = (k: string) => (mapping[k] ? table.headers.indexOf(mapping[k]) : -1);
+    if (!tableView) return [];
+    const idx = (field: ImportField) => (mapping[field] ? tableView.headers.indexOf(mapping[field]!) : -1);
     const [n, t, m, s] = [idx('playerName'), idx('teeTime'), idx('memberNumber'), idx('slot')];
     if (n < 0 || t < 0) return [];
-    return table.rows.map((r) => {
+    return tableView.rows.map((r) => {
       const row: TeeRow = { playerName: String(r[n] ?? '').trim(), teeTime: normalizeTime(r[t]) };
       if (m >= 0 && r[m] != null && String(r[m]).trim()) row.memberNumber = String(r[m]).trim();
       if (s >= 0 && r[s] != null && String(r[s]).trim()) row.slot = String(r[s]).trim();
       return row;
     });
-  }, [table, mapping]);
+  }, [tableView, mapping]);
+
+  const columnMappingForCommit = useMemo(() => {
+    if (!tableView) return {};
+    if (!tableView.firstRowContainsHeaders) {
+      return saveHeaderlessMapping(ws?.columnMapping ?? {}, mappingKind, tableView.headerlessSignature, mapping);
+    }
+    return {
+      ...(ws?.columnMapping ?? {}),
+      ...Object.fromEntries(Object.entries(mapping).filter(([, header]) => !!header)),
+    };
+  }, [tableView, ws?.columnMapping, mappingKind, mapping]);
 
   if (!table)
     return (
@@ -202,8 +210,8 @@ export function ImportFlow({ date, onDone, csvOnly }: { date: string; onDone: ()
             disabled={!paste.trim()}
             onClick={() => {
               const r = parseDelimited(paste);
-              if (r.length < 2) return setParseErr('Include a header row and at least one player.');
-              load({ headers: r[0], rows: r.slice(1) }, 'paste');
+              if (!r.length) return setParseErr('Include at least one player row.');
+              load({ rawRows: r }, 'paste');
             }}
             data-testid="button-parse-paste"
           >
@@ -219,29 +227,63 @@ export function ImportFlow({ date, onDone, csvOnly }: { date: string; onDone: ()
     <div className="space-y-6">
       <section className="rise rounded-3xl border bg-card p-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-2xl font-bold">Match your columns</h2>
+          <h2 className="font-display text-2xl font-bold">Map the tee-sheet columns</h2>
           <Button variant="ghost" onClick={() => setTable(null)}>Start over</Button>
         </div>
-        <div className={cn('grid gap-3', csvOnly ? 'md:grid-cols-2' : 'md:grid-cols-4')}>
-          {FIELDS.filter((f) => !csvOnly || f.key !== 'memberNumber').map((f) => (
-            <div key={f.key} className="space-y-1.5">
-              <Label>{f.label}{f.required && ' *'}</Label>
-              <Select value={mapping[f.key] ?? NONE} onValueChange={(v) => setMapping((m) => { const n = { ...m }; if (v === NONE) delete n[f.key]; else n[f.key] = v; return n; })}>
-                <SelectTrigger className="h-12 text-base" data-testid={`select-map-${f.key}`}><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={NONE}>Not in file</SelectItem>
-                  {table.headers.map((h, i) => h && (!csvOnly || h !== mapping.memberNumber) && <SelectItem key={i} value={h}>{h}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-          ))}
-        </div>
-        <p className="mt-3 text-sm text-muted-foreground">{table.rows.length} rows read. Mapping is saved for next time when you commit.</p>
       </section>
+      {tableView?.firstRowContainsHeaders && (
+        <section className="rise rounded-3xl border bg-card p-5">
+          <label className="mb-4 flex min-h-11 w-fit items-center gap-2 rounded-xl border px-3 text-sm font-semibold">
+            <input
+              type="checkbox"
+              checked={tableView.firstRowContainsHeaders}
+              onChange={(event) => setHeaderChoice(event.currentTarget.checked)}
+              data-testid="checkbox-first-row-headers-tee-sheet"
+            />
+            First row contains headers
+          </label>
+          <div className={cn('grid gap-3', csvOnly ? 'md:grid-cols-2' : 'md:grid-cols-4')}>
+            {FIELDS.filter((field) => !csvOnly || field.key !== 'memberNumber').map((field) => (
+              <div key={field.key} className="space-y-1.5">
+                <Label>{field.label}{field.required && ' *'}</Label>
+                <Select value={mapping[field.key] ?? NONE} onValueChange={(value) => setMapping((current) => {
+                  const next = { ...current };
+                  if (value === NONE) delete next[field.key];
+                  else next[field.key] = value;
+                  return next;
+                })}>
+                  <SelectTrigger className="h-12 text-base" data-testid={`select-map-${field.key}`}><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>Not in file</SelectItem>
+                    {tableView.headers.map((header, index) => header && (!csvOnly || header !== mapping.memberNumber) && <SelectItem key={index} value={header}>{header}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            ))}
+          </div>
+          <p className="mt-3 text-sm text-muted-foreground">{tableView.rows.length} rows read. Mapping is saved for next time when you commit.</p>
+        </section>
+      )}
+      {tableView && !tableView.firstRowContainsHeaders && (
+        <ImportColumnMapper
+          kind={mappingKind}
+          headers={tableView.headers}
+          rows={tableView.rows}
+          mapping={mapping}
+          guesses={tableView.columnGuesses}
+          firstRowContainsHeaders={tableView.firstRowContainsHeaders}
+          detectedHeaders={tableView.detectedHeaders}
+          onHeadersChange={setHeaderChoice}
+          onMappingChange={setMapping}
+          usingSavedMapping={tableView.usedSavedMapping}
+          editingSavedMapping={editingSavedMapping}
+          onEditSavedMapping={() => setEditingSavedMapping(true)}
+        />
+      )}
       {rows.length > 0 ? (
-        <PreviewCommit date={date} source={source} baseRows={rows} columnMapping={mapping} canAddMembers={canAddMembers} onDone={onDone} />
+        <PreviewCommit date={date} source={source} baseRows={rows} columnMapping={columnMappingForCommit} canAddMembers={canAddMembers} onDone={onDone} />
       ) : (
-        <InlineError error={new Error('Map Player name and Tee time to continue.')} />
+        <InlineError error={new Error(mapping.playerName && mapping.teeTime ? 'No tee-sheet rows were found.' : 'Map Name and Tee time to continue.')} />
       )}
     </div>
   );

@@ -13,6 +13,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { STAGING_CHOICES, invalidateAll, matchRegistryBag, parseDelimited, stageLabel, type StagingChoice } from '@/lib/ops';
+import { useWorkspace } from '@/hooks/use-workspace';
+import { ImportColumnMapper } from '@/components/import-column-mapper';
+import { buildImportTable, saveHeaderlessMapping, type ImportField } from '@/lib/import-mapping';
 import { CheckInButton } from '@/components/request-bag';
 import { EmptyState, ErrorPanel, InlineError, ListSkeleton, PageHeader, SlotTag } from '@/components/kit';
 
@@ -22,6 +25,7 @@ type RegistryImportRow = BagInput & { matchState: 'new' | 'matched' | 'ambiguous
 
 export default function RegistryPage() {
   const bags = useGetBags({ query: { queryKey: getGetBagsQueryKey(), refetchInterval: 5000 } });
+  const workspace = useWorkspace();
   const save = useSaveBags();
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -42,8 +46,8 @@ export default function RegistryPage() {
       .sort((a, b) => a.slot.localeCompare(b.slot, undefined, { numeric: true }));
   }, [bags.data, q, showInactive, onlyHome]);
 
-  const persist = (items: BagInput[], msg: string, done?: () => void) =>
-    save.mutate({ data: { bags: items } }, {
+  const persist = (items: BagInput[], msg: string, done?: () => void, columnMapping?: Record<string, string>) =>
+    save.mutate({ data: { bags: items, ...(columnMapping ? { columnMapping } : {}) } }, {
       onSuccess: (r) => { toast({ title: msg, description: r.message }); done?.(); },
       onError: (e) => toast({ title: 'Save failed', description: (e as Error).message, variant: 'destructive' }),
       onSettled: () => invalidateAll(qc),
@@ -125,29 +129,54 @@ export default function RegistryPage() {
         </DialogContent>
       </Dialog>
 
-      <BulkDialog open={bulk} onOpenChange={setBulk} existing={bags.data ?? []} onSave={(items) => persist(items, `${items.length} bags saved`, () => setBulk(false))} pending={save.isPending} error={save.error} />
+      <BulkDialog
+        open={bulk}
+        onOpenChange={setBulk}
+        existing={bags.data ?? []}
+        savedColumnMapping={workspace.data?.columnMapping ?? {}}
+        onSave={(items, columnMapping) => persist(items, `${items.length} bags saved`, () => setBulk(false), columnMapping)}
+        pending={save.isPending}
+        error={save.error}
+      />
     </div>
   );
 }
 
-function BulkDialog({ open, onOpenChange, existing, onSave, pending, error }: { open: boolean; onOpenChange: (o: boolean) => void; existing: Bag[]; onSave: (b: BagInput[]) => void; pending: boolean; error: unknown }) {
+function BulkDialog({ open, onOpenChange, existing, savedColumnMapping, onSave, pending, error }: { open: boolean; onOpenChange: (o: boolean) => void; existing: Bag[]; savedColumnMapping: Record<string, string>; onSave: (b: BagInput[], columnMapping: Record<string, string>) => void; pending: boolean; error: unknown }) {
   const [text, setText] = useState('');
   const [choices, setChoices] = useState<Record<number, string>>({});
-  useEffect(() => setChoices({}), [text]);
+  const [headerChoice, setHeaderChoice] = useState<boolean | undefined>(undefined);
+  const [mapping, setMapping] = useState<Partial<Record<ImportField, string>>>({});
+  const [editingSavedMapping, setEditingSavedMapping] = useState(true);
+  const rawRows = useMemo(() => parseDelimited(text), [text]);
+  const bagMatchKey = JSON.stringify(existing.map((bag) => [bag.slot, bag.memberNumber ?? '']));
+  const savedMappingKey = JSON.stringify(savedColumnMapping);
+  const table = useMemo(
+    () => buildImportTable(rawRows, savedColumnMapping, 'registry', existing, headerChoice),
+    [rawRows, savedColumnMapping, existing, headerChoice],
+  );
+  useEffect(() => {
+    setHeaderChoice(undefined);
+  }, [text]);
+  useEffect(() => {
+    setMapping(table.mapping);
+    setChoices({});
+    setEditingSavedMapping(!table.usedSavedMapping);
+  }, [text, headerChoice, bagMatchKey, savedMappingKey]);
   const parsed = useMemo<RegistryImportRow[]>(() => {
-    const rows = parseDelimited(text);
-    if (rows.length < 2) return [];
-    const h = rows[0].map((x) => x.toLowerCase());
-    const col = (...w: string[]) => h.findIndex((x) => w.some((y) => x.includes(y)));
-    const [n, m, s, d, a, p] = [col('name'), col('member', 'number', '#'), col('slot', 'rack', 'location'), col('desc'), col('active'), col('staging', 'preference', 'pref')];
+    const index = (field: ImportField) => {
+      const header = mapping[field];
+      return header ? table.headers.indexOf(header) : -1;
+    };
+    const [n, m, s, d, a, p] = ['playerName', 'memberNumber', 'slot', 'description', 'active', 'stagingPreference'].map((field) => index(field as ImportField));
     if (n < 0 || s < 0) return [];
-    return rows.slice(1).map((r): RegistryImportRow => {
+    return table.rows.map((r): RegistryImportRow => {
       const memberNumber = m >= 0 ? String(r[m] ?? '').trim() : '';
       const name = String(r[n] ?? '').trim();
       const slot = String(r[s] ?? '').trim();
       const match = matchRegistryBag(name, slot, memberNumber, existing);
       const matchedBag = match.bag;
-      const prefRaw = p >= 0 ? (r[p] ?? '').trim().toLowerCase().replace(/[^a-z]/g, '') : '';
+      const prefRaw = p >= 0 ? String(r[p] ?? '').trim().toLowerCase().replace(/[^a-z]/g, '') : '';
       const pref = STAGING_CHOICES.find((c) => c.toLowerCase().replace(/[^a-z]/g, '') === prefRaw) ?? matchedBag?.stagingPreference as StagingChoice | undefined;
       return {
         ...(pref ? { stagingPreference: pref } : {}),
@@ -155,13 +184,13 @@ function BulkDialog({ open, onOpenChange, existing, onSave, pending, error }: { 
         ...(memberNumber ? { memberNumber } : {}),
         name,
         slot,
-        ...(d >= 0 ? { description: r[d] ?? '' } : matchedBag?.description !== undefined ? { description: matchedBag.description } : {}),
-        active: a >= 0 ? !/^(no|false|0|inactive)$/i.test(r[a] ?? '') : true,
+        ...(d >= 0 ? { description: String(r[d] ?? '') } : matchedBag?.description !== undefined ? { description: matchedBag.description } : {}),
+        active: a >= 0 ? !/^(no|false|0|inactive)$/i.test(String(r[a] ?? '')) : true,
         matchState: match.candidates.length ? 'ambiguous' : matchedBag ? 'matched' : 'new',
         candidates: match.candidates,
       };
     }).filter((b) => b.name && b.slot);
-  }, [text, existing]);
+  }, [table, mapping, existing]);
   const validChoice = (row: RegistryImportRow, choice: string | undefined) =>
     choice === CREATE_NEW_BAG || !!choice && row.candidates.some((candidate) => candidate.id === choice);
   const unresolved = parsed.some((row, i) => row.matchState === 'ambiguous' && !validChoice(row, choices[i]));
@@ -171,6 +200,10 @@ function BulkDialog({ open, onOpenChange, existing, onSave, pending, error }: { 
     const choice = choices[i];
     return choice === CREATE_NEW_BAG ? item : { ...item, id: choice };
   });
+  const headerlessSave = table.firstRowContainsHeaders
+    ? { ...savedColumnMapping, ...Object.fromEntries(Object.entries(mapping).filter(([, header]) => !!header)) }
+    : saveHeaderlessMapping(savedColumnMapping, 'registry', table.headerlessSignature, mapping);
+  const requiredMappingMissing = !mapping.playerName || !mapping.slot;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -184,8 +217,24 @@ function BulkDialog({ open, onOpenChange, existing, onSave, pending, error }: { 
           <input type="file" accept=".csv,.txt" className="sr-only" onChange={async (e) => { const f = e.target.files?.[0]; if (f) setText(await f.text()); }} data-testid="input-bulk-file" />
         </label>
         <Textarea className="min-h-36 font-mono text-sm" placeholder={'name,member number,slot,description\n"Okafor, Dele",2210,B-07,Navy Ping cart bag'} value={text} onChange={(e) => setText(e.target.value)} data-testid="input-bulk-text" />
+        {rawRows.length > 0 && (
+          <ImportColumnMapper
+            kind="registry"
+            headers={table.headers}
+            rows={table.rows}
+            mapping={mapping}
+            guesses={table.columnGuesses}
+            firstRowContainsHeaders={table.firstRowContainsHeaders}
+            detectedHeaders={table.detectedHeaders}
+            onHeadersChange={setHeaderChoice}
+            onMappingChange={setMapping}
+            usingSavedMapping={table.usedSavedMapping}
+            editingSavedMapping={editingSavedMapping}
+            onEditSavedMapping={() => setEditingSavedMapping(true)}
+          />
+        )}
         <div className="max-h-48 overflow-y-auto rounded-xl border">
-          {parsed.length === 0 ? <p className="p-4 text-center text-muted-foreground">{text ? 'Need at least name and slot columns.' : 'Preview appears here.'}</p> : parsed.map((b, i) => (
+          {parsed.length === 0 ? <p className="p-4 text-center text-muted-foreground">{text ? requiredMappingMissing ? 'Map Name and Slot to continue.' : 'No valid registry rows found.' : 'Preview appears here.'}</p> : parsed.map((b, i) => (
             <div key={i} className="space-y-2 border-b px-3 py-2 last:border-0">
               <div className="flex items-center gap-3">
                 <span className="w-16 shrink-0 font-mono font-bold">{b.slot}</span>
@@ -218,7 +267,7 @@ function BulkDialog({ open, onOpenChange, existing, onSave, pending, error }: { 
         </div>
         <InlineError error={error} />
         {unresolved && <p className="text-sm font-semibold text-accent">Confirm every possible match before saving.</p>}
-        <Button size="lg" disabled={!parsed.length || unresolved || pending} onClick={() => onSave(toSave())} data-testid="button-save-bulk">{pending ? 'Saving...' : `Save ${parsed.length} bags`}</Button>
+        <Button size="lg" disabled={!parsed.length || requiredMappingMissing || unresolved || pending} onClick={() => onSave(toSave(), headerlessSave)} data-testid="button-save-bulk">{pending ? 'Saving...' : `Save ${parsed.length} bags`}</Button>
       </DialogContent>
     </Dialog>
   );

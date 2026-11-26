@@ -2,7 +2,7 @@ import { strict as assert } from "node:assert";
 import { SaveBagsBody } from "@workspace/api-zod";
 import { demoState } from "./operation-seed";
 import { canViewMemberNumbers, redactMemberNumbers } from "./operation-store";
-import { addGuestAsMember, commit, normalizeName, normalizeSlot, preview, splitNameAndSlot } from "./tee-import";
+import { addGuestAsMember, commit, normalizeName, normalizeSlot, parseTime, preview, splitNameAndSlot } from "./tee-import";
 import type { Context } from "./operation-types";
 import { boardFor } from "../routes/bags";
 
@@ -33,6 +33,7 @@ function fixture(names: Array<{ id: string; name: string; slot: string; descript
 assert.deepEqual(normalizeName(" Thompson, Michael Jr. "), "michael thompson");
 assert.equal(normalizeSlot("B214"), "B-214");
 assert.equal(normalizeSlot(" b 214 "), "B-214");
+assert.equal(parseTime("0710"), "07:10");
 assert.equal(normalizeSlot("RP-5"), "RP-5");
 assert.deepEqual(splitNameAndSlot("John Smith (B-214)"), { playerName: "John Smith", slot: "B-214" });
 assert.deepEqual(splitNameAndSlot("John Smith\nB-214"), { playerName: "John Smith", slot: "B-214" });
@@ -44,6 +45,8 @@ const parsedBag = SaveBagsBody.parse({ bags: [{ name: "Numberless Member", slot:
 assert.equal(parsedBag.bags[0]?.memberNumber, undefined);
 assert.equal(parsedBag.bags[0]?.description, undefined);
 assert.equal(SaveBagsBody.parse({ bags: [{ name: "Null Number", slot: "A-3", active: true, memberNumber: null }] }).bags[0]?.memberNumber, null);
+const storedHeaderlessMapping = { "__headerless_v1__registry__3:playerName,slot,description": JSON.stringify({ playerName: "Column 1", slot: "Column 2", description: "Column 3" }) };
+assert.deepEqual(SaveBagsBody.parse({ bags: [], columnMapping: storedHeaderlessMapping }).columnMapping, storedHeaderlessMapping);
 
 const names = fixture([
   { id: "bag-5", name: "Michael Thompson", slot: "5", description: "Blue carry bag" },

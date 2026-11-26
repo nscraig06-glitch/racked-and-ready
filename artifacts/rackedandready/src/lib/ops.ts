@@ -308,6 +308,7 @@ export function normalizeTime(v: unknown): string {
     return `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
   }
   const s = String(v).trim();
+  if (/^(?:[01]\d|2[0-3])[0-5]\d$/.test(s)) return `${s.slice(0, 2)}:${s.slice(2)}`;
   const m = /(\d{1,2})[:.h](\d{2})\s*(am|pm|a|p)?/i.exec(s);
   if (!m) return s;
   let h = Number(m[1]);

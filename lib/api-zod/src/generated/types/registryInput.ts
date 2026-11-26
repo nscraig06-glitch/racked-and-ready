@@ -6,7 +6,9 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { BagInput } from './bagInput';
+import type { RegistryInputColumnMapping } from './registryInputColumnMapping';
 
 export interface RegistryInput {
   bags: BagInput[];
+  columnMapping?: RegistryInputColumnMapping;
 }

@@ -94,6 +94,7 @@ export function parseTime(value: string): string {
     const minutes = Math.round(Number(text) * 1440);
     return `${String(Math.floor(minutes / 60) % 24).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
   }
+  if (/^(?:[01]\d|2[0-3])[0-5]\d$/.test(text)) return `${text.slice(0, 2)}:${text.slice(2)}`;
   const m = text.match(/^(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(am|pm)?$/i);
   if (!m) return "";
   let hour = Number(m[1]);

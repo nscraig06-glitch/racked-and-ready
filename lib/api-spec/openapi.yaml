@@ -746,6 +746,7 @@ components:
       required: [bags]
       properties:
         bags: { type: array, items: { $ref: "#/components/schemas/BagInput" } }
+        columnMapping: { type: object, additionalProperties: { type: string } }
     BagTask:
       type: object
       required: [id, bagId, name, slot, description, date, teeTime, status, source, location, flags, updatedAt, updatedBy]

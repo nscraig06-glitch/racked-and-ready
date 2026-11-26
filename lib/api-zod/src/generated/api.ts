@@ -812,7 +812,8 @@ export const SaveBagsBody = zod.object({
   "description": zod.string().optional(),
   "active": zod.boolean(),
   "stagingPreference": zod.enum(['Cart', 'Push Cart', 'On Rack']).optional()
-}))
+})),
+  "columnMapping": zod.record(zod.string(), zod.string()).optional()
 })
 
 export const SaveBagsResponse = zod.object({

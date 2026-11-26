@@ -88,6 +88,7 @@ router.post("/bags", endpoint(V.SaveBagsBody, V.SaveBagsResponse, (ctx, input) =
   const slots = next.filter(b => b.active).map(b => b.slot);
   assert(new Set(slots).size === slots.length, "That storage slot is already assigned to an active bag.", 409);
   ctx.state.bags = next;
+  if (input.columnMapping) ctx.state.columnMapping = input.columnMapping;
   log(ctx, "Registry updated", `${input.bags.length} bag record${input.bags.length === 1 ? "" : "s"} saved`);
   return success("Bag registry saved.");
 }));
