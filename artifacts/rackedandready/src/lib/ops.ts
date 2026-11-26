@@ -54,6 +54,58 @@ export function groupTasks(tasks: BagTask[], eodFirst = false): TaskGroup[] {
   return out;
 }
 
+export type SlotTaskGroup = { key: string; label: string; tasks: BagTask[] };
+export type SlotTaskSection = {
+  key: 'numbered-slots' | 'lettered-slots';
+  label: string;
+  tasks: BagTask[];
+  groups: SlotTaskGroup[];
+};
+
+/** Split pull tasks by slot type, keeping each section in tee-time order. */
+export function groupTasksBySlot(
+  tasks: BagTask[],
+  first: 'numbered' | 'lettered',
+  latestFirst = false,
+): SlotTaskSection[] {
+  const buildSection = (
+    key: SlotTaskSection['key'],
+    label: string,
+    sectionTasks: BagTask[],
+  ): SlotTaskSection => {
+    const byTime = new Map<string, BagTask[]>();
+    for (const task of sectionTasks) {
+      const time = task.teeTime || '';
+      byTime.set(time, [...(byTime.get(time) ?? []), task]);
+    }
+    const teeTimes = [...byTime.keys()].sort((a, b) => minutesOf(a) - minutesOf(b) || a.localeCompare(b));
+    if (latestFirst) teeTimes.reverse();
+
+    return {
+      key,
+      label,
+      tasks: sectionTasks,
+      groups: teeTimes.map((time, index) => ({
+        key: `${key}-tee-${index}`,
+        label: time ? `${fmtTime(time)} foursome` : 'No tee time',
+        tasks: byTime.get(time)!.sort((a, b) => a.name.localeCompare(b.name)),
+      })),
+    };
+  };
+
+  const numbered = buildSection(
+    'numbered-slots',
+    'Numbered slots',
+    tasks.filter((task) => /^\d+$/.test(task.slot.trim())),
+  );
+  const lettered = buildSection(
+    'lettered-slots',
+    'Lettered slots',
+    tasks.filter((task) => /^[a-z]/i.test(task.slot.trim())),
+  );
+  return first === 'numbered' ? [numbered, lettered] : [lettered, numbered];
+}
+
 export const CSV_HEADERS = 'player_name,tee_time,member_number';
 export const CSV_TEMPLATE = [
   CSV_HEADERS,

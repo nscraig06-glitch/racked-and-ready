@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
-import { STATUS_META, STATUS_ORDER, chime, fmtStamp, fmtTime, groupTasks, minutesOf, nowMinutes, sortTasks, todayISO, type TaskGroup } from '@/lib/ops';
+import { STATUS_META, STATUS_ORDER, chime, fmtStamp, fmtTime, groupTasks, groupTasksBySlot, minutesOf, nowMinutes, sortTasks, todayISO } from '@/lib/ops';
 import { DateNav, EmptyState, ErrorPanel, ListSkeleton, PageHeader, Stat } from '@/components/kit';
 import { TaskCard } from '@/components/task-card';
 import { useTaskOps } from '@/components/task-ops';
@@ -23,21 +23,6 @@ function readPullSort(): PullSort {
   } catch {
     return 'tee-time';
   }
-}
-
-function compareNumberSlots(a: string, b: string): number {
-  const left = a.trim().replace(/^0+(?=\d)/, '');
-  const right = b.trim().replace(/^0+(?=\d)/, '');
-  return left.length - right.length || left.localeCompare(right);
-}
-
-function letterSlotParts(slot: string) {
-  const match = /^([a-z]+)[^\d]*(\d+)?/i.exec(slot.trim());
-  return {
-    letters: match?.[1].toUpperCase() ?? slot.trim().toUpperCase(),
-    number: match?.[2] ? Number(match[2]) : Number.POSITIVE_INFINITY,
-    isLettered: /^[a-z]/i.test(slot.trim()),
-  };
 }
 
 export function useDateParam() {
@@ -114,30 +99,10 @@ export default function PullListPage() {
       return true;
     });
   }, [tasks, q, status, next2h, showRacked]);
-  const groups = useMemo((): TaskGroup[] => {
-    if (status !== 'to_pull' || pullSort === 'tee-time') return groupTasks(visible, eodFirst);
-
-    const numbered: typeof visible = [];
-    const lettered: typeof visible = [];
-    for (const task of visible) {
-      if (/^\d+$/.test(task.slot.trim())) numbered.push(task);
-      else lettered.push(task);
-    }
-
-    numbered.sort((a, b) => compareNumberSlots(a.slot, b.slot) || a.name.localeCompare(b.name));
-    lettered.sort((a, b) => {
-      const left = letterSlotParts(a.slot);
-      const right = letterSlotParts(b.slot);
-      return Number(right.isLettered) - Number(left.isLettered)
-        || left.letters.localeCompare(right.letters)
-        || left.number - right.number
-        || a.slot.localeCompare(b.slot, undefined, { numeric: true, sensitivity: 'base' })
-        || a.name.localeCompare(b.name);
-    });
-
-    const numberedGroup: TaskGroup = { key: 'numbered-slots', kind: 'tee', label: 'Numbered slots', tasks: numbered };
-    const letteredGroup: TaskGroup = { key: 'lettered-slots', kind: 'tee', label: 'Lettered slots', tasks: lettered };
-    return pullSort === 'numbered' ? [numberedGroup, letteredGroup] : [letteredGroup, numberedGroup];
+  const groups = useMemo(() => groupTasks(visible, eodFirst), [visible, eodFirst]);
+  const slotSections = useMemo(() => {
+    if (status !== 'to_pull' || pullSort === 'tee-time') return null;
+    return groupTasksBySlot(visible, pullSort, eodFirst);
   }, [visible, eodFirst, pullSort, status]);
   const cancellations = (tasks ?? []).filter((t) => t.cancelled && t.recentChange);
 
@@ -211,11 +176,9 @@ export default function PullListPage() {
             <button type="button" onClick={() => setNext2h(!next2h)} className={cn('min-h-12 rounded-xl border px-4 font-semibold', next2h && 'border-primary bg-primary text-primary-foreground')} data-testid="toggle-next2h">
               Next 2 hours
             </button>
-            {pullSort === 'tee-time' && (
-              <button type="button" onClick={() => setEodFirst(!eodFirst)} className={cn('flex min-h-12 items-center gap-2 rounded-xl border px-4 font-semibold', eodFirst && 'border-primary bg-primary text-primary-foreground')} aria-pressed={eodFirst} data-testid="toggle-eod-first">
-                <ArrowDownUp className="h-4 w-4" /> {eodFirst ? 'Latest first' : 'Earliest first'}
-              </button>
-            )}
+            <button type="button" onClick={() => setEodFirst(!eodFirst)} className={cn('flex min-h-12 items-center gap-2 rounded-xl border px-4 font-semibold', eodFirst && 'border-primary bg-primary text-primary-foreground')} aria-pressed={eodFirst} data-testid="toggle-eod-first">
+              <ArrowDownUp className="h-4 w-4" /> {eodFirst ? 'Latest first' : 'Earliest first'}
+            </button>
             <label className="flex min-h-12 items-center gap-2 rounded-xl border px-3 font-semibold">
               <Switch checked={showRacked} onCheckedChange={setShowRacked} data-testid="switch-show-racked" /> Racked
             </label>
@@ -266,16 +229,56 @@ export default function PullListPage() {
         />
       ) : (
         <div className="space-y-6" data-testid="list-tasks">
-          {groups.map((g) => (
+          {slotSections ? slotSections.map((section) => (
+            <section key={section.key} data-testid={`group-${section.key}`}>
+              <div className="mb-2 flex items-center gap-3 border-b-2 border-primary/20 pb-1.5">
+                <h2 className="font-display text-lg font-extrabold uppercase tracking-wide">{section.label}</h2>
+                <span className="font-mono text-sm font-semibold text-muted-foreground">· {section.tasks.length} {section.tasks.length === 1 ? 'bag' : 'bags'}</span>
+                {section.tasks.length > 0 && (
+                  <button
+                    type="button"
+                    className="ml-auto min-h-10 rounded-lg px-3 text-sm font-bold text-primary hover:bg-primary/5"
+                    onClick={() => setSel((p) => { const n = new Set(p); const all = section.tasks.every((t) => n.has(t.id)); section.tasks.forEach((t) => (all ? n.delete(t.id) : n.add(t.id))); return n; })}
+                    data-testid={`button-select-group-${section.key}`}
+                  >
+                    {section.tasks.every((t) => sel.has(t.id)) ? 'Clear group' : 'Select group'}
+                  </button>
+                )}
+              </div>
+              {section.groups.length ? (
+                <div className="space-y-5 pt-2">
+                  {section.groups.map((group) => (
+                    <div key={group.key} data-testid={`group-${group.key}`}>
+                      <div className="mb-2 flex items-center gap-3 border-b border-primary/15 pb-1">
+                        <h3 className="font-display text-base font-extrabold uppercase tracking-wide">{group.label}</h3>
+                        <span className="font-mono text-sm font-semibold text-muted-foreground">· {group.tasks.length} {group.tasks.length === 1 ? 'player' : 'players'}</span>
+                        <button
+                          type="button"
+                          className="ml-auto min-h-10 rounded-lg px-3 text-sm font-bold text-primary hover:bg-primary/5"
+                          onClick={() => setSel((p) => { const n = new Set(p); const all = group.tasks.every((t) => n.has(t.id)); group.tasks.forEach((t) => (all ? n.delete(t.id) : n.add(t.id))); return n; })}
+                          data-testid={`button-select-group-${group.key}`}
+                        >
+                          {group.tasks.every((t) => sel.has(t.id)) ? 'Clear group' : 'Select group'}
+                        </button>
+                      </div>
+                      <div className="space-y-3 pt-2">
+                        {group.tasks.map((t, i) => (
+                          <TaskCard key={t.id} task={t} index={i} selected={sel.has(t.id)} onSelect={(v) => toggle(t.id, v)} />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="pt-2 text-sm font-medium text-muted-foreground">No bags</p>
+              )}
+            </section>
+          )) : groups.map((g) => (
             <section key={g.key} data-testid={`group-${g.key}`}>
               <div className={cn('mb-2 flex items-center gap-3 border-b-2 pb-1.5', g.kind === 'pinned' ? 'border-accent' : g.kind === 'range' ? 'border-[hsl(140_40%_38%)]' : 'border-primary/20')}>
                 <h2 className={cn('font-display text-lg font-extrabold uppercase tracking-wide', g.kind === 'pinned' && 'text-accent', g.kind === 'range' && 'text-[hsl(140_45%_26%)]')}>{g.label}</h2>
-                <span className="font-mono text-sm font-semibold text-muted-foreground">
-                  {g.key === 'numbered-slots' || g.key === 'lettered-slots'
-                    ? `· ${g.tasks.length} ${g.tasks.length === 1 ? 'bag' : 'bags'}`
-                    : `${g.tasks.length} ${g.tasks.length === 1 ? 'player' : 'players'}`}
-                </span>
-                {g.kind === 'tee' && g.key !== 'numbered-slots' && g.key !== 'lettered-slots' && g.tasks.length > 4 && <span className="rounded-full bg-[hsl(46_95%_58%)] px-2 py-0.5 text-xs font-bold uppercase text-primary">Large group</span>}
+                <span className="font-mono text-sm font-semibold text-muted-foreground">{g.tasks.length} {g.tasks.length === 1 ? 'player' : 'players'}</span>
+                {g.kind === 'tee' && g.tasks.length > 4 && <span className="rounded-full bg-[hsl(46_95%_58%)] px-2 py-0.5 text-xs font-bold uppercase text-primary">Large group</span>}
                 {g.tasks.length > 0 && (
                   <button
                     type="button"
