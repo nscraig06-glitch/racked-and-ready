@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { EmptyState, ErrorPanel, PageHeader } from '@/components/kit';
 import { BlockSkeleton, DemoResetButton, Panel, SectionTitle } from '@/components/intel-kit';
 import { useWorkspace, isSupervisor } from '@/hooks/use-workspace';
+import { LostFoundAnalytics } from '@/components/lost-found-kit';
 import { shiftDate, todayISO, prettyDate } from '@/lib/ops';
 import { POLL_MS, stamp } from '@/lib/intel';
 import { cn } from '@/lib/utils';
@@ -219,6 +220,8 @@ export default function AnalyticsPage() {
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5" data-testid="grid-metrics">
             {r.metrics.map((m, i) => <MetricCard key={m.key} m={m} i={i} />)}
           </div>
+
+          <LostFoundAnalytics from={r.from} to={r.to} />
 
           <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
             <Panel testId="panel-insights" className="bg-primary text-primary-foreground">

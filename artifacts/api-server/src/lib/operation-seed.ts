@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { State, Staff, Task } from "./operation-types";
 import { enrichIntelligenceDemo } from "./intelligence-demo";
+import { seedLostFound } from "./lost-found-demo";
 
 export const today = () => new Intl.DateTimeFormat("en-CA", {
   timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit",
@@ -81,6 +82,7 @@ export function demoState(namespace = "demo"): State {
     reportedBy: "Jamie Chen", reportedAt: now(), linkedStaff: "Sam Taylor", linkedAt: now(), resolved: false,
   });
   enrichIntelligenceDemo(state);
+  seedLostFound(state);
   for (const event of state.evidence!.events) event.namespace = namespace;
   return state;
 }

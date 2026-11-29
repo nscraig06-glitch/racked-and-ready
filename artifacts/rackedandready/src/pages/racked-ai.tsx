@@ -22,6 +22,10 @@ const SUGGESTED = [
   'What operational issues are still unresolved?',
   'How many cleaning exceptions occurred this week?',
   'Which time window is expected to be busiest?',
+  'How many lost items are currently unclaimed?',
+  'Were any rangefinders found this week?',
+  'Which lost items are awaiting pickup?',
+  'How many lost items were returned this month?',
 ];
 
 const TEE_RISK = new Set(['tee_risk', 'new_booking', 'time_change', 'cancellation']);

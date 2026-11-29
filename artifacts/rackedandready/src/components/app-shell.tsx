@@ -4,7 +4,7 @@ import { useAuth, useClerk } from '@clerk/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useManageShift } from '@workspace/api-client-react';
 import {
-  ClipboardList, Sparkles, FileSpreadsheet, Archive, Flag, History, Settings, Tablet, BarChart3, Radar, Map as MapIcon, LogOut, LogIn, Menu, X, UserRound,
+  ClipboardList, Sparkles, FileSpreadsheet, Archive, Flag, History, Settings, Tablet, BarChart3, Radar, Map as MapIcon, PackageSearch, LogOut, LogIn, Menu, X, UserRound,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -20,6 +20,7 @@ const NAV = [
   { href: '/reports', label: 'Reports', icon: Flag },
   { href: '/racked-ai', label: 'Racked AI', icon: Radar },
   { href: '/bag-room-map', label: 'Bag room map', icon: MapIcon },
+  { href: '/lost-found', label: 'Lost & Found', icon: PackageSearch },
   { href: '/analytics', label: 'Analytics', icon: BarChart3, supervisor: true },
   { href: '/activity', label: 'Activity', icon: History },
   { href: '/settings', label: 'Settings', icon: Settings },

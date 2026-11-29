@@ -44,6 +44,7 @@ import type {
   GetBagRoomSlotParams,
   GetBoardParams,
   GetImportsParams,
+  GetLostFoundMetricsParams,
   GuestMemberInput,
   HealthStatus,
   ImportInput,
@@ -52,12 +53,27 @@ import type {
   IntelligencePreferences,
   LayoutPublishInput,
   LayoutSaveInput,
+  LostFoundConfig,
+  LostFoundMetrics,
+  LostFoundPolicy,
+  LostIdentification,
+  LostInventory,
+  LostItem,
+  LostItemEdit,
+  LostItemInput,
+  LostMemberSuggestion,
+  LostPhoto,
+  LostPhotoCompletion,
+  LostPhotoUpload,
+  LostPhotoUploadInput,
+  LostStatusInput,
   QuestionInput,
   RegistryInput,
   Report,
   ReportInput,
   RequestInput,
   SearchBagRoomParams,
+  SearchLostFoundMembersParams,
   SettingsInput,
   ShiftInput,
   SlotView,
@@ -95,6 +111,1166 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export const getGetLostFoundConfigUrl = () => {
+
+
+
+
+  return `/api/lost-found/config`
+}
+
+export const getLostFoundConfig = async ( options?: Parameters<typeof customFetch>[1]): Promise<LostFoundConfig> => {
+
+  return customFetch<LostFoundConfig>(getGetLostFoundConfigUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLostFoundConfigQueryKey = () => {
+    return [
+    `/api/lost-found/config`
+    ] as const;
+    }
+
+
+export const getGetLostFoundConfigQueryOptions = <TData = Awaited<ReturnType<typeof getLostFoundConfig>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostFoundConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLostFoundConfigQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLostFoundConfig>>> = ({ signal }) => getLostFoundConfig({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLostFoundConfig>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLostFoundConfigQueryResult = NonNullable<Awaited<ReturnType<typeof getLostFoundConfig>>>
+export type GetLostFoundConfigQueryError = ErrorType<unknown>
+
+
+export function useGetLostFoundConfig<TData = Awaited<ReturnType<typeof getLostFoundConfig>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostFoundConfig>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLostFoundConfig>>,
+          TError,
+          Awaited<ReturnType<typeof getLostFoundConfig>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLostFoundConfig<TData = Awaited<ReturnType<typeof getLostFoundConfig>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostFoundConfig>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLostFoundConfig>>,
+          TError,
+          Awaited<ReturnType<typeof getLostFoundConfig>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLostFoundConfig<TData = Awaited<ReturnType<typeof getLostFoundConfig>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostFoundConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetLostFoundConfig<TData = Awaited<ReturnType<typeof getLostFoundConfig>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostFoundConfig>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLostFoundConfigQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getSaveLostFoundConfigUrl = () => {
+
+
+
+
+  return `/api/lost-found/config`
+}
+
+export const saveLostFoundConfig = async (lostFoundPolicy: LostFoundPolicy, options?: Parameters<typeof customFetch>[1]): Promise<LostFoundConfig> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<LostFoundConfig>(getSaveLostFoundConfigUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(lostFoundPolicy)
+  }
+);}
+
+
+
+
+
+export const getSaveLostFoundConfigMutationKey = () => ['saveLostFoundConfig'] as const;
+
+export const getSaveLostFoundConfigMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveLostFoundConfig>>, TError,SaveLostFoundConfigMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveLostFoundConfig>>, TError,SaveLostFoundConfigMutationVariables, TContext> => {
+
+const mutationKey = getSaveLostFoundConfigMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveLostFoundConfig>>, SaveLostFoundConfigMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  saveLostFoundConfig(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveLostFoundConfigMutationResult = NonNullable<Awaited<ReturnType<typeof saveLostFoundConfig>>>
+    export type SaveLostFoundConfigMutationBody = BodyType<LostFoundPolicy>
+    export type SaveLostFoundConfigMutationError = ErrorType<unknown>
+    export type SaveLostFoundConfigMutationVariables = {data: BodyType<LostFoundPolicy>}
+
+    export const useSaveLostFoundConfig = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveLostFoundConfig>>, TError,SaveLostFoundConfigMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof saveLostFoundConfig>>,
+        TError,
+        SaveLostFoundConfigMutationVariables,
+        TContext
+      > => {
+      return useMutation(getSaveLostFoundConfigMutationOptions(options), queryClient);
+    }
+
+export const getGetLostItemsUrl = () => {
+
+
+
+
+  return `/api/lost-found/items`
+}
+
+export const getLostItems = async ( options?: Parameters<typeof customFetch>[1]): Promise<LostInventory> => {
+
+  return customFetch<LostInventory>(getGetLostItemsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLostItemsQueryKey = () => {
+    return [
+    `/api/lost-found/items`
+    ] as const;
+    }
+
+
+export const getGetLostItemsQueryOptions = <TData = Awaited<ReturnType<typeof getLostItems>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostItems>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLostItemsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLostItems>>> = ({ signal }) => getLostItems({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLostItems>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLostItemsQueryResult = NonNullable<Awaited<ReturnType<typeof getLostItems>>>
+export type GetLostItemsQueryError = ErrorType<unknown>
+
+
+export function useGetLostItems<TData = Awaited<ReturnType<typeof getLostItems>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostItems>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLostItems>>,
+          TError,
+          Awaited<ReturnType<typeof getLostItems>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLostItems<TData = Awaited<ReturnType<typeof getLostItems>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostItems>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLostItems>>,
+          TError,
+          Awaited<ReturnType<typeof getLostItems>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLostItems<TData = Awaited<ReturnType<typeof getLostItems>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostItems>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetLostItems<TData = Awaited<ReturnType<typeof getLostItems>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostItems>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLostItemsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateLostItemUrl = () => {
+
+
+
+
+  return `/api/lost-found/items`
+}
+
+export const createLostItem = async (lostItemInput: LostItemInput, options?: Parameters<typeof customFetch>[1]): Promise<LostItem> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<LostItem>(getCreateLostItemUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(lostItemInput)
+  }
+);}
+
+
+
+
+
+export const getCreateLostItemMutationKey = () => ['createLostItem'] as const;
+
+export const getCreateLostItemMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createLostItem>>, TError,CreateLostItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createLostItem>>, TError,CreateLostItemMutationVariables, TContext> => {
+
+const mutationKey = getCreateLostItemMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createLostItem>>, CreateLostItemMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createLostItem(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateLostItemMutationResult = NonNullable<Awaited<ReturnType<typeof createLostItem>>>
+    export type CreateLostItemMutationBody = BodyType<LostItemInput>
+    export type CreateLostItemMutationError = ErrorType<unknown>
+    export type CreateLostItemMutationVariables = {data: BodyType<LostItemInput>}
+
+    export const useCreateLostItem = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createLostItem>>, TError,CreateLostItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createLostItem>>,
+        TError,
+        CreateLostItemMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateLostItemMutationOptions(options), queryClient);
+    }
+
+export const getGetLostItemUrl = (id: string,) => {
+
+
+
+
+  return `/api/lost-found/items/${id}`
+}
+
+export const getLostItem = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<LostItem> => {
+
+  return customFetch<LostItem>(getGetLostItemUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLostItemQueryKey = (id: string,) => {
+    return [
+    `/api/lost-found/items/${id}`
+    ] as const;
+    }
+
+
+export const getGetLostItemQueryOptions = <TData = Awaited<ReturnType<typeof getLostItem>>, TError = ErrorType<unknown>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostItem>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLostItemQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLostItem>>> = ({ signal }) => getLostItem(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLostItem>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLostItemQueryResult = NonNullable<Awaited<ReturnType<typeof getLostItem>>>
+export type GetLostItemQueryError = ErrorType<unknown>
+
+
+export function useGetLostItem<TData = Awaited<ReturnType<typeof getLostItem>>, TError = ErrorType<unknown>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostItem>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLostItem>>,
+          TError,
+          Awaited<ReturnType<typeof getLostItem>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLostItem<TData = Awaited<ReturnType<typeof getLostItem>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostItem>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLostItem>>,
+          TError,
+          Awaited<ReturnType<typeof getLostItem>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLostItem<TData = Awaited<ReturnType<typeof getLostItem>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostItem>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetLostItem<TData = Awaited<ReturnType<typeof getLostItem>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostItem>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLostItemQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getUpdateLostItemUrl = (id: string,) => {
+
+
+
+
+  return `/api/lost-found/items/${id}`
+}
+
+export const updateLostItem = async (id: string,
+    lostItemEdit: LostItemEdit, options?: Parameters<typeof customFetch>[1]): Promise<LostItem> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<LostItem>(getUpdateLostItemUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(lostItemEdit)
+  }
+);}
+
+
+
+
+
+export const getUpdateLostItemMutationKey = () => ['updateLostItem'] as const;
+
+export const getUpdateLostItemMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLostItem>>, TError,UpdateLostItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateLostItem>>, TError,UpdateLostItemMutationVariables, TContext> => {
+
+const mutationKey = getUpdateLostItemMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateLostItem>>, UpdateLostItemMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateLostItem(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateLostItemMutationResult = NonNullable<Awaited<ReturnType<typeof updateLostItem>>>
+    export type UpdateLostItemMutationBody = BodyType<LostItemEdit>
+    export type UpdateLostItemMutationError = ErrorType<unknown>
+    export type UpdateLostItemMutationVariables = {id: string;data: BodyType<LostItemEdit>}
+
+    export const useUpdateLostItem = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLostItem>>, TError,UpdateLostItemMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateLostItem>>,
+        TError,
+        UpdateLostItemMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateLostItemMutationOptions(options), queryClient);
+    }
+
+export const getChangeLostItemStatusUrl = (id: string,) => {
+
+
+
+
+  return `/api/lost-found/items/${id}/status`
+}
+
+export const changeLostItemStatus = async (id: string,
+    lostStatusInput: LostStatusInput, options?: Parameters<typeof customFetch>[1]): Promise<LostItem> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<LostItem>(getChangeLostItemStatusUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(lostStatusInput)
+  }
+);}
+
+
+
+
+
+export const getChangeLostItemStatusMutationKey = () => ['changeLostItemStatus'] as const;
+
+export const getChangeLostItemStatusMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeLostItemStatus>>, TError,ChangeLostItemStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changeLostItemStatus>>, TError,ChangeLostItemStatusMutationVariables, TContext> => {
+
+const mutationKey = getChangeLostItemStatusMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changeLostItemStatus>>, ChangeLostItemStatusMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  changeLostItemStatus(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangeLostItemStatusMutationResult = NonNullable<Awaited<ReturnType<typeof changeLostItemStatus>>>
+    export type ChangeLostItemStatusMutationBody = BodyType<LostStatusInput>
+    export type ChangeLostItemStatusMutationError = ErrorType<unknown>
+    export type ChangeLostItemStatusMutationVariables = {id: string;data: BodyType<LostStatusInput>}
+
+    export const useChangeLostItemStatus = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changeLostItemStatus>>, TError,ChangeLostItemStatusMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changeLostItemStatus>>,
+        TError,
+        ChangeLostItemStatusMutationVariables,
+        TContext
+      > => {
+      return useMutation(getChangeLostItemStatusMutationOptions(options), queryClient);
+    }
+
+export const getSearchLostFoundMembersUrl = (params: SearchLostFoundMembersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/lost-found/members?${stringifiedParams}` : `/api/lost-found/members`
+}
+
+export const searchLostFoundMembers = async (params: SearchLostFoundMembersParams, options?: Parameters<typeof customFetch>[1]): Promise<LostMemberSuggestion[]> => {
+
+  return customFetch<LostMemberSuggestion[]>(getSearchLostFoundMembersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSearchLostFoundMembersQueryKey = (params?: SearchLostFoundMembersParams,) => {
+    return [
+    `/api/lost-found/members`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getSearchLostFoundMembersQueryOptions = <TData = Awaited<ReturnType<typeof searchLostFoundMembers>>, TError = ErrorType<unknown>>(params: SearchLostFoundMembersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchLostFoundMembers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSearchLostFoundMembersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof searchLostFoundMembers>>> = ({ signal }) => searchLostFoundMembers(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof searchLostFoundMembers>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SearchLostFoundMembersQueryResult = NonNullable<Awaited<ReturnType<typeof searchLostFoundMembers>>>
+export type SearchLostFoundMembersQueryError = ErrorType<unknown>
+
+
+export function useSearchLostFoundMembers<TData = Awaited<ReturnType<typeof searchLostFoundMembers>>, TError = ErrorType<unknown>>(
+ params: SearchLostFoundMembersParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchLostFoundMembers>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchLostFoundMembers>>,
+          TError,
+          Awaited<ReturnType<typeof searchLostFoundMembers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSearchLostFoundMembers<TData = Awaited<ReturnType<typeof searchLostFoundMembers>>, TError = ErrorType<unknown>>(
+ params: SearchLostFoundMembersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchLostFoundMembers>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchLostFoundMembers>>,
+          TError,
+          Awaited<ReturnType<typeof searchLostFoundMembers>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSearchLostFoundMembers<TData = Awaited<ReturnType<typeof searchLostFoundMembers>>, TError = ErrorType<unknown>>(
+ params: SearchLostFoundMembersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchLostFoundMembers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useSearchLostFoundMembers<TData = Awaited<ReturnType<typeof searchLostFoundMembers>>, TError = ErrorType<unknown>>(
+ params: SearchLostFoundMembersParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchLostFoundMembers>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSearchLostFoundMembersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetLostFoundMetricsUrl = (params?: GetLostFoundMetricsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/lost-found/metrics?${stringifiedParams}` : `/api/lost-found/metrics`
+}
+
+export const getLostFoundMetrics = async (params?: GetLostFoundMetricsParams, options?: Parameters<typeof customFetch>[1]): Promise<LostFoundMetrics> => {
+
+  return customFetch<LostFoundMetrics>(getGetLostFoundMetricsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLostFoundMetricsQueryKey = (params?: GetLostFoundMetricsParams,) => {
+    return [
+    `/api/lost-found/metrics`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetLostFoundMetricsQueryOptions = <TData = Awaited<ReturnType<typeof getLostFoundMetrics>>, TError = ErrorType<unknown>>(params?: GetLostFoundMetricsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostFoundMetrics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLostFoundMetricsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLostFoundMetrics>>> = ({ signal }) => getLostFoundMetrics(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLostFoundMetrics>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLostFoundMetricsQueryResult = NonNullable<Awaited<ReturnType<typeof getLostFoundMetrics>>>
+export type GetLostFoundMetricsQueryError = ErrorType<unknown>
+
+
+export function useGetLostFoundMetrics<TData = Awaited<ReturnType<typeof getLostFoundMetrics>>, TError = ErrorType<unknown>>(
+ params: undefined |  GetLostFoundMetricsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostFoundMetrics>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLostFoundMetrics>>,
+          TError,
+          Awaited<ReturnType<typeof getLostFoundMetrics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLostFoundMetrics<TData = Awaited<ReturnType<typeof getLostFoundMetrics>>, TError = ErrorType<unknown>>(
+ params?: GetLostFoundMetricsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostFoundMetrics>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLostFoundMetrics>>,
+          TError,
+          Awaited<ReturnType<typeof getLostFoundMetrics>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLostFoundMetrics<TData = Awaited<ReturnType<typeof getLostFoundMetrics>>, TError = ErrorType<unknown>>(
+ params?: GetLostFoundMetricsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostFoundMetrics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetLostFoundMetrics<TData = Awaited<ReturnType<typeof getLostFoundMetrics>>, TError = ErrorType<unknown>>(
+ params?: GetLostFoundMetricsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostFoundMetrics>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLostFoundMetricsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRequestLostPhotoUploadUrl = () => {
+
+
+
+
+  return `/api/lost-found/photos/upload`
+}
+
+export const requestLostPhotoUpload = async (lostPhotoUploadInput: LostPhotoUploadInput, options?: Parameters<typeof customFetch>[1]): Promise<LostPhotoUpload> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<LostPhotoUpload>(getRequestLostPhotoUploadUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(lostPhotoUploadInput)
+  }
+);}
+
+
+
+
+
+export const getRequestLostPhotoUploadMutationKey = () => ['requestLostPhotoUpload'] as const;
+
+export const getRequestLostPhotoUploadMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestLostPhotoUpload>>, TError,RequestLostPhotoUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestLostPhotoUpload>>, TError,RequestLostPhotoUploadMutationVariables, TContext> => {
+
+const mutationKey = getRequestLostPhotoUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestLostPhotoUpload>>, RequestLostPhotoUploadMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestLostPhotoUpload(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestLostPhotoUploadMutationResult = NonNullable<Awaited<ReturnType<typeof requestLostPhotoUpload>>>
+    export type RequestLostPhotoUploadMutationBody = BodyType<LostPhotoUploadInput>
+    export type RequestLostPhotoUploadMutationError = ErrorType<unknown>
+    export type RequestLostPhotoUploadMutationVariables = {data: BodyType<LostPhotoUploadInput>}
+
+    export const useRequestLostPhotoUpload = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestLostPhotoUpload>>, TError,RequestLostPhotoUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof requestLostPhotoUpload>>,
+        TError,
+        RequestLostPhotoUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestLostPhotoUploadMutationOptions(options), queryClient);
+    }
+
+export const getCompleteLostPhotoUploadUrl = () => {
+
+
+
+
+  return `/api/lost-found/photos/complete`
+}
+
+export const completeLostPhotoUpload = async (lostPhotoCompletion: LostPhotoCompletion, options?: Parameters<typeof customFetch>[1]): Promise<LostPhoto> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<LostPhoto>(getCompleteLostPhotoUploadUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(lostPhotoCompletion)
+  }
+);}
+
+
+
+
+
+export const getCompleteLostPhotoUploadMutationKey = () => ['completeLostPhotoUpload'] as const;
+
+export const getCompleteLostPhotoUploadMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeLostPhotoUpload>>, TError,CompleteLostPhotoUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof completeLostPhotoUpload>>, TError,CompleteLostPhotoUploadMutationVariables, TContext> => {
+
+const mutationKey = getCompleteLostPhotoUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof completeLostPhotoUpload>>, CompleteLostPhotoUploadMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  completeLostPhotoUpload(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompleteLostPhotoUploadMutationResult = NonNullable<Awaited<ReturnType<typeof completeLostPhotoUpload>>>
+    export type CompleteLostPhotoUploadMutationBody = BodyType<LostPhotoCompletion>
+    export type CompleteLostPhotoUploadMutationError = ErrorType<unknown>
+    export type CompleteLostPhotoUploadMutationVariables = {data: BodyType<LostPhotoCompletion>}
+
+    export const useCompleteLostPhotoUpload = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeLostPhotoUpload>>, TError,CompleteLostPhotoUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof completeLostPhotoUpload>>,
+        TError,
+        CompleteLostPhotoUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCompleteLostPhotoUploadMutationOptions(options), queryClient);
+    }
+
+export const getGetLostPhotoUrl = (id: string,) => {
+
+
+
+
+  return `/api/lost-found/photos/${id}`
+}
+
+export const getLostPhoto = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getGetLostPhotoUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLostPhotoQueryKey = (id: string,) => {
+    return [
+    `/api/lost-found/photos/${id}`
+    ] as const;
+    }
+
+
+export const getGetLostPhotoQueryOptions = <TData = Awaited<ReturnType<typeof getLostPhoto>>, TError = ErrorType<unknown>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostPhoto>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLostPhotoQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLostPhoto>>> = ({ signal }) => getLostPhoto(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: id !== null && id !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLostPhoto>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetLostPhotoQueryResult = NonNullable<Awaited<ReturnType<typeof getLostPhoto>>>
+export type GetLostPhotoQueryError = ErrorType<unknown>
+
+
+export function useGetLostPhoto<TData = Awaited<ReturnType<typeof getLostPhoto>>, TError = ErrorType<unknown>>(
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostPhoto>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLostPhoto>>,
+          TError,
+          Awaited<ReturnType<typeof getLostPhoto>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLostPhoto<TData = Awaited<ReturnType<typeof getLostPhoto>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostPhoto>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getLostPhoto>>,
+          TError,
+          Awaited<ReturnType<typeof getLostPhoto>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetLostPhoto<TData = Awaited<ReturnType<typeof getLostPhoto>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostPhoto>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetLostPhoto<TData = Awaited<ReturnType<typeof getLostPhoto>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getLostPhoto>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetLostPhotoQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getIdentifyLostPhotoUrl = () => {
+
+
+
+
+  return `/api/lost-found/identify`
+}
+
+export const identifyLostPhoto = async (lostPhotoCompletion: LostPhotoCompletion, options?: Parameters<typeof customFetch>[1]): Promise<LostIdentification> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<LostIdentification>(getIdentifyLostPhotoUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(lostPhotoCompletion)
+  }
+);}
+
+
+
+
+
+export const getIdentifyLostPhotoMutationKey = () => ['identifyLostPhoto'] as const;
+
+export const getIdentifyLostPhotoMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof identifyLostPhoto>>, TError,IdentifyLostPhotoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof identifyLostPhoto>>, TError,IdentifyLostPhotoMutationVariables, TContext> => {
+
+const mutationKey = getIdentifyLostPhotoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof identifyLostPhoto>>, IdentifyLostPhotoMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  identifyLostPhoto(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type IdentifyLostPhotoMutationResult = NonNullable<Awaited<ReturnType<typeof identifyLostPhoto>>>
+    export type IdentifyLostPhotoMutationBody = BodyType<LostPhotoCompletion>
+    export type IdentifyLostPhotoMutationError = ErrorType<unknown>
+    export type IdentifyLostPhotoMutationVariables = {data: BodyType<LostPhotoCompletion>}
+
+    export const useIdentifyLostPhoto = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof identifyLostPhoto>>, TError,IdentifyLostPhotoMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof identifyLostPhoto>>,
+        TError,
+        IdentifyLostPhotoMutationVariables,
+        TContext
+      > => {
+      return useMutation(getIdentifyLostPhotoMutationOptions(options), queryClient);
+    }
 
 export const getGetAnalyticsSeriesUrl = (params?: GetAnalyticsSeriesParams,) => {
   const normalizedParams = new URLSearchParams();

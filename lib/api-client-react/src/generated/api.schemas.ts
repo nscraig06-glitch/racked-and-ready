@@ -5,6 +5,226 @@
  * Racked & Ready bag room operations
  * OpenAPI spec version: 1.0.0
  */
+export type LostCategory = typeof LostCategory[keyof typeof LostCategory];
+
+
+export const LostCategory = {
+  Golf_clubs: 'Golf clubs',
+  Golf_headcovers: 'Golf headcovers',
+  Rangefinders: 'Rangefinders',
+  Golf_accessories: 'Golf accessories',
+  Clothing: 'Clothing',
+  Phones_and_electronics: 'Phones and electronics',
+  Keys: 'Keys',
+  Wallets_and_personal_belongings: 'Wallets and personal belongings',
+  Other: 'Other',
+} as const;
+
+export type LostStatus = typeof LostStatus[keyof typeof LostStatus];
+
+
+export const LostStatus = {
+  available: 'available',
+  awaiting_pickup: 'awaiting_pickup',
+  returned: 'returned',
+  donated: 'donated',
+  discarded: 'discarded',
+} as const;
+
+export interface LostPhoto {
+  id: string;
+  name: string;
+  url: string;
+  size: number;
+  contentType: string;
+}
+
+export interface LostItemInput {
+  category: LostCategory;
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  description: string;
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  locationFound: string;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  dateFound: string;
+  /** @maxLength 100 */
+  brand?: string;
+  /** @maxLength 80 */
+  colour?: string;
+  /** @maxLength 500 */
+  identifyingMarks?: string;
+  /** @maxLength 40 */
+  cartNumber?: string;
+  /** @maxLength 160 */
+  suspectedOwner?: string;
+  /** @maxLength 100 */
+  memberId?: string;
+  /** @maxLength 160 */
+  storageLocation?: string;
+  /** @maxLength 2000 */
+  notes?: string;
+  /** @maxItems 3 */
+  photoIds?: string[];
+}
+
+export type LostItemEdit = LostItemInput & {
+  /** @minimum 1 */
+  revision: number;
+};
+
+export interface LostItemEvent {
+  id: string;
+  action: string;
+  at: string;
+  staffId: string;
+  staffName: string;
+  note: string;
+}
+
+export interface LostReturn {
+  recipient: string;
+  memberId?: string;
+  at: string;
+  staffId: string;
+  staffName: string;
+  notes: string;
+}
+
+export type LostItem = LostItemInput & {
+  id: string;
+  revision: number;
+  status: LostStatus;
+  createdAt: string;
+  updatedAt: string;
+  loggedById: string;
+  loggedBy: string;
+  ageDays: number;
+  photos: LostPhoto[];
+  history: LostItemEvent[];
+  returnRecord?: LostReturn;
+};
+
+export type LostStatusInputAction = typeof LostStatusInputAction[keyof typeof LostStatusInputAction];
+
+
+export const LostStatusInputAction = {
+  available: 'available',
+  awaiting_pickup: 'awaiting_pickup',
+  returned: 'returned',
+  donated: 'donated',
+  discarded: 'discarded',
+  retain: 'retain',
+} as const;
+
+export interface LostStatusInput {
+  action: LostStatusInputAction;
+  /** @minimum 1 */
+  revision: number;
+  confirmed: boolean;
+  /** @maxLength 160 */
+  recipient?: string;
+  /** @maxLength 100 */
+  memberId?: string;
+  /** @maxLength 1000 */
+  notes?: string;
+}
+
+export interface LostFoundPolicy {
+  /**
+     * @minimum 1
+     * @maximum 3650
+     */
+  retentionDays: number;
+}
+
+export interface LostFoundConfig {
+  retentionDays: number;
+  canManage: boolean;
+  canBrowse: boolean;
+  visionAvailable: boolean;
+  storageAvailable: boolean;
+  visionMessage: string;
+  carts: string[];
+}
+
+export interface LostInventory {
+  items: LostItem[];
+  active: number;
+  foundToday: number;
+  returnedThisMonth: number;
+  awaitingPickup: number;
+  aging: number;
+  retentionDays: number;
+}
+
+export interface LostMemberSuggestion {
+  id: string;
+  name: string;
+  slot: string;
+  memberNumber?: string;
+}
+
+export interface LostCount {
+  label: string;
+  count: number;
+}
+
+export interface LostFoundMetrics {
+  totalFound: number;
+  totalReturned: number;
+  returnRate: number;
+  unclaimed: number;
+  categories: LostCount[];
+  locations: LostCount[];
+  trends: LostCount[];
+  definition: string;
+}
+
+export type LostPhotoUploadInputContentType = typeof LostPhotoUploadInputContentType[keyof typeof LostPhotoUploadInputContentType];
+
+
+export const LostPhotoUploadInputContentType = {
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+  'image/webp': 'image/webp',
+} as const;
+
+export interface LostPhotoUploadInput {
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  name: string;
+  /**
+     * @minimum 1
+     * @maximum 5242880
+     */
+  size: number;
+  contentType: LostPhotoUploadInputContentType;
+}
+
+export interface LostPhotoUpload {
+  uploadId: string;
+  uploadURL: string;
+}
+
+export interface LostPhotoCompletion {
+  /** @maxLength 100 */
+  uploadId: string;
+}
+
+export interface LostIdentification {
+  available: boolean;
+  message: string;
+  suggestions?: LostItemInput;
+}
+
 export type DemoResetInputConfirmation = typeof DemoResetInputConfirmation[keyof typeof DemoResetInputConfirmation];
 
 
@@ -741,6 +961,18 @@ export interface SettingsInput {
   /** @minLength 6 */
   accessCode?: string;
 }
+
+export type SearchLostFoundMembersParams = {
+/**
+ * @maxLength 100
+ */
+q: string;
+};
+
+export type GetLostFoundMetricsParams = {
+from?: string;
+to?: string;
+};
 
 export type GetAnalyticsSeriesParams = {
 from?: string;

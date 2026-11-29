@@ -40,6 +40,8 @@ Operational evidence, alert metadata and map layouts are additive optional JSONB
 
 At `/`, visitors see a labeled fictional demo isolated from real-club data. Sign in or create an account to set up the live club workspace. No default real staff PINs or club access codes are seeded.
 
+Lost & Found adds a searchable inventory, private App Storage photos, staff-attributed item history and returns, supervisor retention/disposal decisions, simple kiosk intake, analytics and local Racked AI queries. It extends the existing transactional snapshot without replacing records or requiring a relational migration. See `docs/lost-found.md` for permissions, metric definitions, optional-feature boundaries and regression commands.
+
 ## Verification
 
 Daily workflows pass the workspace TypeScript check and `pnpm --filter @workspace/api-server run test:workflows`.

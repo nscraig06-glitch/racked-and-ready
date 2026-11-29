@@ -3,6 +3,7 @@ import type * as V from "@workspace/api-zod";
 import type { Evidence } from "./operational-evidence";
 import type { LayoutState } from "./storage-map";
 import type { IntelligenceState } from "./operational-alerts";
+import type { LostStore } from "./lost-found-types";
 
 export type Bag = z.infer<typeof V.GetBagsResponse>[number];
 export type Task = z.infer<typeof V.GetBoardResponse>["tasks"][number];
@@ -20,6 +21,7 @@ export type Version = z.infer<typeof V.GetImportsResponse>[number] & {
   rows: Preview["rows"];
 };
 export type State = {
+  lostFound?: LostStore;
   evidence?: Evidence;
   storageMap?: LayoutState;
   intelligence?: IntelligenceState;

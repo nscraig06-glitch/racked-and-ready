@@ -4,6 +4,7 @@ import type { Context } from "./operation-types";
 import { assert } from "./operation-store";
 import { alertBoard } from "./operational-alerts";
 import { eligibleTask, localDate, shiftDate, teeInstant } from "./operational-evidence";
+import { lostAnswer } from "./lost-found";
 
 type Reply = z.infer<typeof V.GenerateBriefingResponse>;
 /** Local intent selection only. No prompt, member record or free text leaves this server. */
@@ -25,6 +26,8 @@ export function assistantReply(ctx: Context, question?: string, clock = new Date
   } else if (/staff|employee|performance|email|pin|password|secret|sql|delete|update|execute/.test(q)) {
     answer = "I cannot disclose credentials or run commands. Staff-wide performance reports require authorized Analytics access.";
     if (management) actions.push({ label: "Open authorized analytics", href: "/analytics" });
+  } else if (/lost|found|rangefinder|awaiting pickup|items?.*(unclaimed|returned)|returned.*items?/.test(q)) {
+    ({ answer, facts, actions } = lostAnswer(ctx, q, clock));
   } else if (/clean.*(week|exception)|exception.*clean/.test(q)) {
     if (!management) answer = "Historical cleaning-exception reporting is restricted to supervisors and administrators.";
     else {

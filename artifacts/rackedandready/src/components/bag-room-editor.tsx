@@ -25,10 +25,43 @@ export function makeLabels(rows: number, columns: number, p: Pattern): string[] 
 }
 
 function Num({ label, value, min, max, onChange, testId }: { label: string; value: number; min: number; max: number; onChange: (n: number) => void; testId: string }) {
+  const [draft, setDraft] = useState(String(value));
+  const [editing, setEditing] = useState(false);
+
+  useEffect(() => {
+    if (!editing) setDraft(String(value));
+  }, [editing, value]);
+
+  const commit = () => {
+    const parsed = Number(draft);
+    const next = draft.trim() && Number.isFinite(parsed) ? clamp(parsed, min, max) : value;
+    setDraft(String(next));
+    if (next !== value) onChange(next);
+  };
+
   return (
     <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
       {label}
-      <Input type="number" min={min} max={max} value={value} onChange={(e) => onChange(clamp(Number(e.target.value), min, max))} className="mt-1 h-11 font-mono text-base text-foreground" data-testid={testId} />
+      <Input
+        type="number"
+        min={min}
+        max={max}
+        value={draft}
+        onFocus={() => setEditing(true)}
+        onChange={(e) => {
+          const raw = e.target.value;
+          setDraft(raw);
+          if (!raw.trim()) return;
+          const parsed = Number(raw);
+          if (Number.isFinite(parsed)) onChange(clamp(parsed, min, max));
+        }}
+        onBlur={() => {
+          setEditing(false);
+          commit();
+        }}
+        className="mt-1 h-11 font-mono text-base text-foreground"
+        data-testid={testId}
+      />
     </label>
   );
 }
@@ -194,9 +227,7 @@ export function BagRoomEditor({ room, onRefresh, onPreview }: { room: BagRoom; o
                     <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Prefix
                       <Input value={p.prefix} maxLength={10} onChange={(e) => setPatterns((ps) => ({ ...ps, [r.id]: { ...p, prefix: e.target.value } }))} className="mt-1 h-11 w-20 font-mono text-foreground" data-testid={`input-prefix-${r.id}`} />
                     </label>
-                    <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Start
-                      <Input type="number" min={0} value={p.start} onChange={(e) => setPatterns((ps) => ({ ...ps, [r.id]: { ...p, start: clamp(Number(e.target.value), 0, 9999) } }))} className="mt-1 h-11 w-20 font-mono text-foreground" data-testid={`input-start-${r.id}`} />
-                    </label>
+                    <Num label="Start" value={p.start} min={0} max={9999} onChange={(n) => setPatterns((ps) => ({ ...ps, [r.id]: { ...p, start: n } }))} testId={`input-start-${r.id}`} />
                     <label className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Numbering
                       <select value={p.style} onChange={(e) => setPatterns((ps) => ({ ...ps, [r.id]: { ...p, style: e.target.value as Pattern['style'] } }))} className="mt-1 h-11 rounded-md border bg-background px-2 text-sm text-foreground" data-testid={`select-style-${r.id}`}>
                         <option value="seq">Sequential (A1, A2)</option>

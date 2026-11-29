@@ -2,3 +2,5 @@
 - [Bag workflow constraints](bag-workflow-constraints.md) — Employee CSV access is narrow; Taken Home preserves identity, slot and history until safe check-in.
 - [Club appearance boundaries](club-appearance-constraints.md) — Supervisors can customize club colors without gaining administrative settings access; colors belong to the club.
 - [Operational evidence and AI privacy](operational-evidence-and-ai-privacy.md) — Report only supported history; assigned slots are not physical proof; external AI receives no member records.
+- [Lost item policy](lost-item-policy.md) — Ownership suggestions need human review; aging never authorizes automatic disposal; return history is retained.
+- [App Storage compatibility](app-storage-compatibility.md) — Signed PUT creation can pass while newer GCS transports fail; verify actual finalization and reads.

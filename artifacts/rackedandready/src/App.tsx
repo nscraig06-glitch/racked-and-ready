@@ -19,6 +19,7 @@ import KioskPage from '@/pages/kiosk';
 import AnalyticsPage from '@/pages/analytics';
 import RackedAiPage from '@/pages/racked-ai';
 import BagRoomMapPage from '@/pages/bag-room-map';
+import LostFoundPage from '@/pages/lost-found';
 import { AuthFrame, NoAccess, SetupPage, StaffSignInPage } from '@/pages/access';
 import { AppShell } from '@/components/app-shell';
 import { TaskOpsProvider } from '@/components/task-ops';
@@ -219,6 +220,7 @@ const KioskRoute = page(KioskPage, true);
 const AnalyticsRoute = page(AnalyticsPage);
 const AiRoute = page(RackedAiPage);
 const MapRoute = page(BagRoomMapPage);
+const LostFoundRoute = page(LostFoundPage);
 
 function RoutedErrorBoundary({ children }: { children: ReactNode }) {
   const [location] = useLocation();
@@ -226,7 +228,7 @@ function RoutedErrorBoundary({ children }: { children: ReactNode }) {
     const titles: Record<string, string> = {
       "/": "Pull list", "/pull-list": "Pull list", "/cleaning": "Clean & rack",
       "/tee-sheet": "Tee sheet", "/registry": "Bag registry", "/reports": "Reports",
-      "/activity": "Activity", "/settings": "Settings", "/analytics": "Club analytics", "/racked-ai": "Racked AI", "/bag-room-map": "Bag room map", "/kiosk": "Bag room kiosk",
+      "/activity": "Activity", "/settings": "Settings", "/analytics": "Club analytics", "/racked-ai": "Racked AI", "/bag-room-map": "Bag room map", "/lost-found": "Lost & Found", "/kiosk": "Bag room kiosk",
       "/setup": "Set up your club", "/staff-sign-in": "Staff sign-in",
       "/sign-in": "Sign in", "/sign-up": "Create your club",
     };
@@ -256,6 +258,7 @@ function AppRoutes() {
                 <Route path="/analytics" component={AnalyticsRoute} />
                 <Route path="/racked-ai" component={AiRoute} />
                 <Route path="/bag-room-map" component={MapRoute} />
+                <Route path="/lost-found" component={LostFoundRoute} />
                 <Route path="/kiosk" component={KioskRoute} />
                 <Route path="/staff-sign-in" component={StaffSignInPage} />
                 <Route path="/setup" component={Setup} />

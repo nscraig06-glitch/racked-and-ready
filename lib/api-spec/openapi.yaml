@@ -6,6 +6,166 @@ info:
 servers:
   - url: /api
 paths:
+  /lost-found/config:
+    get:
+      operationId: getLostFoundConfig
+      responses:
+        "200":
+          description: Capabilities and club retention policy
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LostFoundConfig" }
+    post:
+      operationId: saveLostFoundConfig
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LostFoundPolicy" }
+      responses:
+        "200":
+          description: Policy saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LostFoundConfig" }
+  /lost-found/items:
+    get:
+      operationId: getLostItems
+      responses:
+        "200":
+          description: Permission-scoped inventory and summary
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LostInventory" }
+    post:
+      operationId: createLostItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LostItemInput" }
+      responses:
+        "200":
+          description: Attributed item created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LostItem" }
+  /lost-found/items/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getLostItem
+      responses:
+        "200":
+          description: Complete item history
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LostItem" }
+    put:
+      operationId: updateLostItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LostItemEdit" }
+      responses:
+        "200":
+          description: Item details saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LostItem" }
+  /lost-found/items/{id}/status:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      operationId: changeLostItemStatus
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LostStatusInput" }
+      responses:
+        "200":
+          description: Confirmed decision recorded with attribution
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LostItem" }
+  /lost-found/members:
+    get:
+      operationId: searchLostFoundMembers
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, maxLength: 100 } }
+      responses:
+        "200":
+          description: Explicit suggestions only, member numbers role restricted
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/LostMemberSuggestion" } }
+  /lost-found/metrics:
+    get:
+      operationId: getLostFoundMetrics
+      parameters:
+        - { name: from, in: query, schema: { type: string } }
+        - { name: to, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: Supervisor metrics from retained item records
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LostFoundMetrics" }
+  /lost-found/photos/upload:
+    post:
+      operationId: requestLostPhotoUpload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LostPhotoUploadInput" }
+      responses:
+        "200":
+          description: Private direct upload URL
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LostPhotoUpload" }
+  /lost-found/photos/complete:
+    post:
+      operationId: completeLostPhotoUpload
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LostPhotoCompletion" }
+      responses:
+        "200":
+          description: Validated immutable photo receipt
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LostPhoto" }
+  /lost-found/photos/{id}:
+    get:
+      operationId: getLostPhoto
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Authenticated namespace-scoped photo
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+  /lost-found/identify:
+    post:
+      operationId: identifyLostPhoto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LostPhotoCompletion" }
+      responses:
+        "200":
+          description: Optional image identification availability
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LostIdentification" }
   /analytics/series:
     get:
       operationId: getAnalyticsSeries
@@ -460,6 +620,170 @@ paths:
               schema: { $ref: "#/components/schemas/Success" }
 components:
   schemas:
+    LostCategory:
+      type: string
+      enum: [Golf clubs, Golf headcovers, Rangefinders, Golf accessories, Clothing, Phones and electronics, Keys, Wallets and personal belongings, Other]
+    LostStatus:
+      type: string
+      enum: [available, awaiting_pickup, returned, donated, discarded]
+    LostPhoto:
+      type: object
+      required: [id, name, url, size, contentType]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        url: { type: string }
+        size: { type: integer }
+        contentType: { type: string }
+    LostItemInput:
+      type: object
+      required: [category, description, locationFound, dateFound]
+      properties:
+        category: { $ref: "#/components/schemas/LostCategory" }
+        description: { type: string, minLength: 1, maxLength: 500 }
+        locationFound: { type: string, minLength: 1, maxLength: 160 }
+        dateFound: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        brand: { type: string, maxLength: 100 }
+        colour: { type: string, maxLength: 80 }
+        identifyingMarks: { type: string, maxLength: 500 }
+        cartNumber: { type: string, maxLength: 40 }
+        suspectedOwner: { type: string, maxLength: 160 }
+        memberId: { type: string, maxLength: 100 }
+        storageLocation: { type: string, maxLength: 160 }
+        notes: { type: string, maxLength: 2000 }
+        photoIds: { type: array, maxItems: 3, uniqueItems: true, items: { type: string } }
+    LostItemEdit:
+      allOf:
+        - { $ref: "#/components/schemas/LostItemInput" }
+        - type: object
+          required: [revision]
+          properties:
+            revision: { type: integer, minimum: 1 }
+    LostItemEvent:
+      type: object
+      required: [id, action, at, staffId, staffName, note]
+      properties:
+        id: { type: string }
+        action: { type: string }
+        at: { type: string }
+        staffId: { type: string }
+        staffName: { type: string }
+        note: { type: string }
+    LostReturn:
+      type: object
+      required: [recipient, at, staffId, staffName, notes]
+      properties:
+        recipient: { type: string }
+        memberId: { type: string }
+        at: { type: string }
+        staffId: { type: string }
+        staffName: { type: string }
+        notes: { type: string }
+    LostItem:
+      allOf:
+        - { $ref: "#/components/schemas/LostItemInput" }
+        - type: object
+          required: [id, revision, status, createdAt, updatedAt, loggedById, loggedBy, ageDays, photos, history]
+          properties:
+            id: { type: string }
+            revision: { type: integer }
+            status: { $ref: "#/components/schemas/LostStatus" }
+            createdAt: { type: string }
+            updatedAt: { type: string }
+            loggedById: { type: string }
+            loggedBy: { type: string }
+            ageDays: { type: integer }
+            photos: { type: array, items: { $ref: "#/components/schemas/LostPhoto" } }
+            history: { type: array, items: { $ref: "#/components/schemas/LostItemEvent" } }
+            returnRecord: { $ref: "#/components/schemas/LostReturn" }
+    LostStatusInput:
+      type: object
+      required: [action, revision, confirmed]
+      properties:
+        action: { type: string, enum: [available, awaiting_pickup, returned, donated, discarded, retain] }
+        revision: { type: integer, minimum: 1 }
+        confirmed: { type: boolean }
+        recipient: { type: string, maxLength: 160 }
+        memberId: { type: string, maxLength: 100 }
+        notes: { type: string, maxLength: 1000 }
+    LostFoundPolicy:
+      type: object
+      required: [retentionDays]
+      properties:
+        retentionDays: { type: integer, minimum: 1, maximum: 3650 }
+    LostFoundConfig:
+      type: object
+      required: [retentionDays, canManage, canBrowse, visionAvailable, storageAvailable, visionMessage, carts]
+      properties:
+        retentionDays: { type: integer }
+        canManage: { type: boolean }
+        canBrowse: { type: boolean }
+        visionAvailable: { type: boolean }
+        storageAvailable: { type: boolean }
+        visionMessage: { type: string }
+        carts: { type: array, items: { type: string } }
+    LostInventory:
+      type: object
+      required: [items, active, foundToday, returnedThisMonth, awaitingPickup, aging, retentionDays]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/LostItem" } }
+        active: { type: integer }
+        foundToday: { type: integer }
+        returnedThisMonth: { type: integer }
+        awaitingPickup: { type: integer }
+        aging: { type: integer }
+        retentionDays: { type: integer }
+    LostMemberSuggestion:
+      type: object
+      required: [id, name, slot]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        slot: { type: string }
+        memberNumber: { type: string }
+    LostCount:
+      type: object
+      required: [label, count]
+      properties:
+        label: { type: string }
+        count: { type: integer }
+    LostFoundMetrics:
+      type: object
+      required: [totalFound, totalReturned, returnRate, unclaimed, categories, locations, trends, definition]
+      properties:
+        totalFound: { type: integer }
+        totalReturned: { type: integer }
+        returnRate: { type: number }
+        unclaimed: { type: integer }
+        categories: { type: array, items: { $ref: "#/components/schemas/LostCount" } }
+        locations: { type: array, items: { $ref: "#/components/schemas/LostCount" } }
+        trends: { type: array, items: { $ref: "#/components/schemas/LostCount" } }
+        definition: { type: string }
+    LostPhotoUploadInput:
+      type: object
+      required: [name, size, contentType]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 160 }
+        size: { type: integer, minimum: 1, maximum: 5242880 }
+        contentType: { type: string, enum: [image/jpeg, image/png, image/webp] }
+    LostPhotoUpload:
+      type: object
+      required: [uploadId, uploadURL]
+      properties:
+        uploadId: { type: string }
+        uploadURL: { type: string }
+    LostPhotoCompletion:
+      type: object
+      required: [uploadId]
+      properties:
+        uploadId: { type: string, maxLength: 100 }
+    LostIdentification:
+      type: object
+      required: [available, message]
+      properties:
+        available: { type: boolean }
+        message: { type: string }
+        suggestions: { $ref: "#/components/schemas/LostItemInput" }
     DemoResetInput:
       type: object
       required: [confirmation]

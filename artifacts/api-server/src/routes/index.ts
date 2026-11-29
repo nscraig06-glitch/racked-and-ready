@@ -4,6 +4,7 @@ import bagsRouter from "./bags";
 import teeSheetsRouter from "./tee-sheets";
 import platformRouter from "./platform";
 import intelligentOperationsRouter from "./intelligent-operations";
+import lostFoundRouter from "./lost-found";
 
 const router: IRouter = Router();
 
@@ -12,5 +13,6 @@ router.use(platformRouter);
 router.use(bagsRouter);
 router.use(teeSheetsRouter);
 router.use(intelligentOperationsRouter);
+router.use(lostFoundRouter);
 
 export default router;

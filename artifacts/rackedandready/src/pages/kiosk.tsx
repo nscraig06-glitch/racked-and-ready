@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearch } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
-import { useGetBoard, getGetBoardQueryKey, useManageShift, type Staff } from '@workspace/api-client-react';
-import { Search, UserPlus, LogOut, Lock, Bell, Tablet } from 'lucide-react';
+import { useGetBoard, getGetBoardQueryKey, useManageShift, useGetLostFoundConfig, getGetLostFoundConfigQueryKey, type Staff } from '@workspace/api-client-react';
+import { Search, UserPlus, LogOut, Lock, Bell, Tablet, PackageSearch } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -18,6 +18,7 @@ import { useWorkspace, isSupervisor } from '@/hooks/use-workspace';
 import { BagRoomMapView } from '@/pages/bag-room-map';
 import { RackedAiView } from '@/pages/racked-ai';
 import { parseHref } from '@/lib/intel';
+import { IntakeForm, invalidateLost } from '@/components/lost-found-kit';
 
 type KioskTab = 'pull' | 'clean' | 'tee' | 'map' | 'ai';
 const TAB_LABEL: Record<KioskTab, string> = { pull: 'Pull & stage', clean: 'Clean & rack', tee: 'Tee sheet', map: 'Bag map', ai: 'Alerts' };
@@ -76,6 +77,8 @@ export default function KioskPage() {
   const lastAct = useRef(Date.now());
   const seen = useRef<Set<string> | null>(null);
   const [alert, setAlert] = useState(false);
+  const [lostOpen, setLostOpen] = useState(false);
+  const lostConfig = useGetLostFoundConfig({ query: { queryKey: getGetLostFoundConfigQueryKey() } });
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -94,6 +97,7 @@ export default function KioskPage() {
       setCheckIn(null);
       setExitOpen(false);
       setPin('');
+      setLostOpen(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }, [now]);
@@ -201,24 +205,40 @@ export default function KioskPage() {
             <Bell className="flash h-7 w-7" /><span className="font-display text-xl font-bold">New bag request. Tap to view.</span>
           </button>
         )}
-        <div className="flex flex-col gap-3 md:flex-row">
-          <div className="grid flex-1 grid-cols-3 gap-2 sm:grid-cols-5">
+        <div className="space-y-3">
+          <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
             {(['pull', 'clean', 'tee', 'map', 'ai'] as const).map((t) => (
-              <button key={t} type="button" onClick={() => setTab(t)} className={cn('min-h-16 rounded-2xl border-2 font-display text-lg font-bold md:text-xl', tab === t ? 'border-primary bg-primary text-primary-foreground' : 'bg-card')} data-testid={`kiosk-tab-${t}`}>
+              <button key={t} type="button" onClick={() => { setTab(t); setLostOpen(false); }} className={cn('min-h-16 rounded-2xl border-2 font-display text-lg font-bold md:text-xl', tab === t ? 'border-primary bg-primary text-primary-foreground' : 'bg-card')} data-testid={`kiosk-tab-${t}`}>
                 {TAB_LABEL[t]}
               </button>
             ))}
           </div>
-          <div className={cn('relative md:w-80', (tab === 'map' || tab === 'ai') && 'hidden')}>
-            <Search className="absolute left-4 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground" />
-            <Input className="h-16 pl-12 text-lg" placeholder="Name, slot or description" value={q} onChange={(e) => setQ(e.target.value)} data-testid="input-kiosk-search" />
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <div className={cn('relative sm:min-w-64 sm:flex-1', (tab === 'map' || tab === 'ai') && 'hidden')}>
+              <Search className="absolute left-4 top-1/2 h-6 w-6 -translate-y-1/2 text-muted-foreground" />
+              <Input className="h-16 pl-12 text-lg" placeholder="Name, slot or description" value={q} onChange={(e) => setQ(e.target.value)} data-testid="input-kiosk-search" />
+            </div>
+            <RangeOnlyDialog date={date} trigger={<Button size="lg" variant="secondary" className="h-16" data-testid="button-kiosk-range">Range only</Button>} />
+            <RequestBagDialog date={date} trigger={<Button size="lg" className="h-16 bg-accent border-accent text-accent-foreground" data-testid="button-kiosk-request">Request bag</Button>} />
+            <Button size="lg" variant="outline" className="h-16 border-2 text-lg" onClick={() => { setLostOpen(true); window.scrollTo({ top: 0, behavior: 'smooth' }); }} data-testid="button-kiosk-log-found"><PackageSearch /> Log found item</Button>
           </div>
-          <RangeOnlyDialog date={date} trigger={<Button size="lg" variant="secondary" className="h-16" data-testid="button-kiosk-range">Range only</Button>} />
-          <RequestBagDialog date={date} trigger={<Button size="lg" className="h-16 bg-accent border-accent text-accent-foreground" data-testid="button-kiosk-request">Request bag</Button>} />
         </div>
         {tab === 'clean' && <CleaningReminder />}
         {!selected && !w.demo && <div className="rounded-2xl border-2 border-dashed p-4 text-center font-semibold text-muted-foreground">Tap your tile above before updating bags.</div>}
-        {tab === 'map' ? (
+        {lostOpen ? (
+          <section className="rise mx-auto max-w-3xl rounded-3xl border-2 bg-card p-4 md:p-6" data-testid="kiosk-lost-intake">
+            <h2 className="font-display text-3xl font-extrabold">Log found item</h2>
+            <p className="mb-4 text-base text-muted-foreground">{selected && remain !== null && remain > 0 ? `Logging as ${selected.name}.` : 'Tap your name tile above, add a photo, then fill in the four required details.'}</p>
+            <IntakeForm
+              kiosk
+              config={lostConfig.data}
+              staffReady={!!selected && remain !== null && remain > 0}
+              staffName={selected?.name}
+              onCancel={() => setLostOpen(false)}
+              onDone={(it) => { invalidateLost(qc); toast({ title: `Logged as ${it.id}`, description: 'Thank you. A supervisor will follow up from the Lost & Found list.' }); setLostOpen(false); }}
+            />
+          </section>
+        ) : tab === 'map' ? (
           <BagRoomMapView embedded onLink={onLink} initialSlot={mapSlot} />
         ) : tab === 'ai' ? (
           <RackedAiView embedded onLink={onLink} />

@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:lost-found": "esbuild src/lib/lost-found.test.ts --bundle --platform=node --format=cjs --external:pg --external:@clerk/express --outfile=/tmp/rr-lost-found-test.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-lost-found-test.cjs",
+    "test:lost-found-http": "esbuild src/lib/lost-found-http.test.ts --bundle --platform=node --format=cjs --external:pg --external:sharp --outfile=/tmp/rr-lost-found-http.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-lost-found-http.cjs",
     "test:intelligence-http": "esbuild src/lib/intelligence-http.test.ts --bundle --platform=node --format=cjs --external:pg --external:@clerk/express --outfile=/tmp/rr-intelligence-http.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-intelligence-http.cjs",
     "test:intelligence": "esbuild src/lib/intelligence.test.ts --bundle --platform=node --format=cjs --external:pg --external:@clerk/express --outfile=/tmp/rr-intelligence-test.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-intelligence-test.cjs",
     "dev": "export NODE_ENV=development && pnpm run build && pnpm run start",
@@ -17,15 +19,18 @@
   "dependencies": {
     "@clerk/express": "^2.1.87",
     "@clerk/shared": "^4.44.0",
+    "@google-cloud/storage": "^7.22.0",
     "@workspace/api-zod": "workspace:*",
     "@workspace/db": "workspace:*",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
     "drizzle-orm": "catalog:",
     "express": "^5.3.0",
+    "google-auth-library": "^9.15.1",
     "http-proxy-middleware": "^4.2.1",
     "pino": "^9.14.0",
     "pino-http": "^10.5.0",
+    "sharp": "^0.35.6",
     "zod": "catalog:"
   },
   "devDependencies": {

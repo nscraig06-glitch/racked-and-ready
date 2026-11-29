@@ -8,6 +8,668 @@
 import * as zod from 'zod';
 
 
+export const GetLostFoundConfigResponse = zod.object({
+  "retentionDays": zod.number().int(),
+  "canManage": zod.boolean(),
+  "canBrowse": zod.boolean(),
+  "visionAvailable": zod.boolean(),
+  "storageAvailable": zod.boolean(),
+  "visionMessage": zod.string(),
+  "carts": zod.array(zod.string())
+})
+
+
+export const saveLostFoundConfigBodyRetentionDaysMax = 3650;
+
+
+
+export const SaveLostFoundConfigBody = zod.object({
+  "retentionDays": zod.number().int().min(1).max(saveLostFoundConfigBodyRetentionDaysMax)
+})
+
+export const SaveLostFoundConfigResponse = zod.object({
+  "retentionDays": zod.number().int(),
+  "canManage": zod.boolean(),
+  "canBrowse": zod.boolean(),
+  "visionAvailable": zod.boolean(),
+  "storageAvailable": zod.boolean(),
+  "visionMessage": zod.string(),
+  "carts": zod.array(zod.string())
+})
+
+
+export const getLostItemsResponseItemsItemOneDescriptionMax = 500;
+
+export const getLostItemsResponseItemsItemOneLocationFoundMax = 160;
+
+export const getLostItemsResponseItemsItemOneDateFoundRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getLostItemsResponseItemsItemOneBrandMax = 100;
+
+export const getLostItemsResponseItemsItemOneColourMax = 80;
+
+export const getLostItemsResponseItemsItemOneIdentifyingMarksMax = 500;
+
+export const getLostItemsResponseItemsItemOneCartNumberMax = 40;
+
+export const getLostItemsResponseItemsItemOneSuspectedOwnerMax = 160;
+
+export const getLostItemsResponseItemsItemOneMemberIdMax = 100;
+
+export const getLostItemsResponseItemsItemOneStorageLocationMax = 160;
+
+export const getLostItemsResponseItemsItemOneNotesMax = 2000;
+
+export const getLostItemsResponseItemsItemOnePhotoIdsMax = 3;
+
+
+
+export const GetLostItemsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "category": zod.enum(['Golf clubs', 'Golf headcovers', 'Rangefinders', 'Golf accessories', 'Clothing', 'Phones and electronics', 'Keys', 'Wallets and personal belongings', 'Other']),
+  "description": zod.string().min(1).max(getLostItemsResponseItemsItemOneDescriptionMax),
+  "locationFound": zod.string().min(1).max(getLostItemsResponseItemsItemOneLocationFoundMax),
+  "dateFound": zod.string().regex(getLostItemsResponseItemsItemOneDateFoundRegExp),
+  "brand": zod.string().max(getLostItemsResponseItemsItemOneBrandMax).optional(),
+  "colour": zod.string().max(getLostItemsResponseItemsItemOneColourMax).optional(),
+  "identifyingMarks": zod.string().max(getLostItemsResponseItemsItemOneIdentifyingMarksMax).optional(),
+  "cartNumber": zod.string().max(getLostItemsResponseItemsItemOneCartNumberMax).optional(),
+  "suspectedOwner": zod.string().max(getLostItemsResponseItemsItemOneSuspectedOwnerMax).optional(),
+  "memberId": zod.string().max(getLostItemsResponseItemsItemOneMemberIdMax).optional(),
+  "storageLocation": zod.string().max(getLostItemsResponseItemsItemOneStorageLocationMax).optional(),
+  "notes": zod.string().max(getLostItemsResponseItemsItemOneNotesMax).optional(),
+  "photoIds": zod.array(zod.string()).max(getLostItemsResponseItemsItemOnePhotoIdsMax).optional()
+}).and(zod.object({
+  "id": zod.string(),
+  "revision": zod.number().int(),
+  "status": zod.enum(['available', 'awaiting_pickup', 'returned', 'donated', 'discarded']),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string(),
+  "loggedById": zod.string(),
+  "loggedBy": zod.string(),
+  "ageDays": zod.number().int(),
+  "photos": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "url": zod.string(),
+  "size": zod.number().int(),
+  "contentType": zod.string()
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string(),
+  "action": zod.string(),
+  "at": zod.string(),
+  "staffId": zod.string(),
+  "staffName": zod.string(),
+  "note": zod.string()
+})),
+  "returnRecord": zod.object({
+  "recipient": zod.string(),
+  "memberId": zod.string().optional(),
+  "at": zod.string(),
+  "staffId": zod.string(),
+  "staffName": zod.string(),
+  "notes": zod.string()
+}).optional()
+}))),
+  "active": zod.number().int(),
+  "foundToday": zod.number().int(),
+  "returnedThisMonth": zod.number().int(),
+  "awaitingPickup": zod.number().int(),
+  "aging": zod.number().int(),
+  "retentionDays": zod.number().int()
+})
+
+
+export const createLostItemBodyDescriptionMax = 500;
+
+export const createLostItemBodyLocationFoundMax = 160;
+
+export const createLostItemBodyDateFoundRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createLostItemBodyBrandMax = 100;
+
+export const createLostItemBodyColourMax = 80;
+
+export const createLostItemBodyIdentifyingMarksMax = 500;
+
+export const createLostItemBodyCartNumberMax = 40;
+
+export const createLostItemBodySuspectedOwnerMax = 160;
+
+export const createLostItemBodyMemberIdMax = 100;
+
+export const createLostItemBodyStorageLocationMax = 160;
+
+export const createLostItemBodyNotesMax = 2000;
+
+export const createLostItemBodyPhotoIdsMax = 3;
+
+
+
+export const CreateLostItemBody = zod.object({
+  "category": zod.enum(['Golf clubs', 'Golf headcovers', 'Rangefinders', 'Golf accessories', 'Clothing', 'Phones and electronics', 'Keys', 'Wallets and personal belongings', 'Other']),
+  "description": zod.string().min(1).max(createLostItemBodyDescriptionMax),
+  "locationFound": zod.string().min(1).max(createLostItemBodyLocationFoundMax),
+  "dateFound": zod.string().regex(createLostItemBodyDateFoundRegExp),
+  "brand": zod.string().max(createLostItemBodyBrandMax).optional(),
+  "colour": zod.string().max(createLostItemBodyColourMax).optional(),
+  "identifyingMarks": zod.string().max(createLostItemBodyIdentifyingMarksMax).optional(),
+  "cartNumber": zod.string().max(createLostItemBodyCartNumberMax).optional(),
+  "suspectedOwner": zod.string().max(createLostItemBodySuspectedOwnerMax).optional(),
+  "memberId": zod.string().max(createLostItemBodyMemberIdMax).optional(),
+  "storageLocation": zod.string().max(createLostItemBodyStorageLocationMax).optional(),
+  "notes": zod.string().max(createLostItemBodyNotesMax).optional(),
+  "photoIds": zod.array(zod.string()).max(createLostItemBodyPhotoIdsMax).optional()
+})
+
+export const createLostItemResponseOneDescriptionMax = 500;
+
+export const createLostItemResponseOneLocationFoundMax = 160;
+
+export const createLostItemResponseOneDateFoundRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createLostItemResponseOneBrandMax = 100;
+
+export const createLostItemResponseOneColourMax = 80;
+
+export const createLostItemResponseOneIdentifyingMarksMax = 500;
+
+export const createLostItemResponseOneCartNumberMax = 40;
+
+export const createLostItemResponseOneSuspectedOwnerMax = 160;
+
+export const createLostItemResponseOneMemberIdMax = 100;
+
+export const createLostItemResponseOneStorageLocationMax = 160;
+
+export const createLostItemResponseOneNotesMax = 2000;
+
+export const createLostItemResponseOnePhotoIdsMax = 3;
+
+
+
+export const CreateLostItemResponse = zod.object({
+  "category": zod.enum(['Golf clubs', 'Golf headcovers', 'Rangefinders', 'Golf accessories', 'Clothing', 'Phones and electronics', 'Keys', 'Wallets and personal belongings', 'Other']),
+  "description": zod.string().min(1).max(createLostItemResponseOneDescriptionMax),
+  "locationFound": zod.string().min(1).max(createLostItemResponseOneLocationFoundMax),
+  "dateFound": zod.string().regex(createLostItemResponseOneDateFoundRegExp),
+  "brand": zod.string().max(createLostItemResponseOneBrandMax).optional(),
+  "colour": zod.string().max(createLostItemResponseOneColourMax).optional(),
+  "identifyingMarks": zod.string().max(createLostItemResponseOneIdentifyingMarksMax).optional(),
+  "cartNumber": zod.string().max(createLostItemResponseOneCartNumberMax).optional(),
+  "suspectedOwner": zod.string().max(createLostItemResponseOneSuspectedOwnerMax).optional(),
+  "memberId": zod.string().max(createLostItemResponseOneMemberIdMax).optional(),
+  "storageLocation": zod.string().max(createLostItemResponseOneStorageLocationMax).optional(),
+  "notes": zod.string().max(createLostItemResponseOneNotesMax).optional(),
+  "photoIds": zod.array(zod.string()).max(createLostItemResponseOnePhotoIdsMax).optional()
+}).and(zod.object({
+  "id": zod.string(),
+  "revision": zod.number().int(),
+  "status": zod.enum(['available', 'awaiting_pickup', 'returned', 'donated', 'discarded']),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string(),
+  "loggedById": zod.string(),
+  "loggedBy": zod.string(),
+  "ageDays": zod.number().int(),
+  "photos": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "url": zod.string(),
+  "size": zod.number().int(),
+  "contentType": zod.string()
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string(),
+  "action": zod.string(),
+  "at": zod.string(),
+  "staffId": zod.string(),
+  "staffName": zod.string(),
+  "note": zod.string()
+})),
+  "returnRecord": zod.object({
+  "recipient": zod.string(),
+  "memberId": zod.string().optional(),
+  "at": zod.string(),
+  "staffId": zod.string(),
+  "staffName": zod.string(),
+  "notes": zod.string()
+}).optional()
+}))
+
+
+export const GetLostItemParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const getLostItemResponseOneDescriptionMax = 500;
+
+export const getLostItemResponseOneLocationFoundMax = 160;
+
+export const getLostItemResponseOneDateFoundRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getLostItemResponseOneBrandMax = 100;
+
+export const getLostItemResponseOneColourMax = 80;
+
+export const getLostItemResponseOneIdentifyingMarksMax = 500;
+
+export const getLostItemResponseOneCartNumberMax = 40;
+
+export const getLostItemResponseOneSuspectedOwnerMax = 160;
+
+export const getLostItemResponseOneMemberIdMax = 100;
+
+export const getLostItemResponseOneStorageLocationMax = 160;
+
+export const getLostItemResponseOneNotesMax = 2000;
+
+export const getLostItemResponseOnePhotoIdsMax = 3;
+
+
+
+export const GetLostItemResponse = zod.object({
+  "category": zod.enum(['Golf clubs', 'Golf headcovers', 'Rangefinders', 'Golf accessories', 'Clothing', 'Phones and electronics', 'Keys', 'Wallets and personal belongings', 'Other']),
+  "description": zod.string().min(1).max(getLostItemResponseOneDescriptionMax),
+  "locationFound": zod.string().min(1).max(getLostItemResponseOneLocationFoundMax),
+  "dateFound": zod.string().regex(getLostItemResponseOneDateFoundRegExp),
+  "brand": zod.string().max(getLostItemResponseOneBrandMax).optional(),
+  "colour": zod.string().max(getLostItemResponseOneColourMax).optional(),
+  "identifyingMarks": zod.string().max(getLostItemResponseOneIdentifyingMarksMax).optional(),
+  "cartNumber": zod.string().max(getLostItemResponseOneCartNumberMax).optional(),
+  "suspectedOwner": zod.string().max(getLostItemResponseOneSuspectedOwnerMax).optional(),
+  "memberId": zod.string().max(getLostItemResponseOneMemberIdMax).optional(),
+  "storageLocation": zod.string().max(getLostItemResponseOneStorageLocationMax).optional(),
+  "notes": zod.string().max(getLostItemResponseOneNotesMax).optional(),
+  "photoIds": zod.array(zod.string()).max(getLostItemResponseOnePhotoIdsMax).optional()
+}).and(zod.object({
+  "id": zod.string(),
+  "revision": zod.number().int(),
+  "status": zod.enum(['available', 'awaiting_pickup', 'returned', 'donated', 'discarded']),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string(),
+  "loggedById": zod.string(),
+  "loggedBy": zod.string(),
+  "ageDays": zod.number().int(),
+  "photos": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "url": zod.string(),
+  "size": zod.number().int(),
+  "contentType": zod.string()
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string(),
+  "action": zod.string(),
+  "at": zod.string(),
+  "staffId": zod.string(),
+  "staffName": zod.string(),
+  "note": zod.string()
+})),
+  "returnRecord": zod.object({
+  "recipient": zod.string(),
+  "memberId": zod.string().optional(),
+  "at": zod.string(),
+  "staffId": zod.string(),
+  "staffName": zod.string(),
+  "notes": zod.string()
+}).optional()
+}))
+
+
+export const UpdateLostItemParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const updateLostItemBodyOneDescriptionMax = 500;
+
+export const updateLostItemBodyOneLocationFoundMax = 160;
+
+export const updateLostItemBodyOneDateFoundRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateLostItemBodyOneBrandMax = 100;
+
+export const updateLostItemBodyOneColourMax = 80;
+
+export const updateLostItemBodyOneIdentifyingMarksMax = 500;
+
+export const updateLostItemBodyOneCartNumberMax = 40;
+
+export const updateLostItemBodyOneSuspectedOwnerMax = 160;
+
+export const updateLostItemBodyOneMemberIdMax = 100;
+
+export const updateLostItemBodyOneStorageLocationMax = 160;
+
+export const updateLostItemBodyOneNotesMax = 2000;
+
+export const updateLostItemBodyOnePhotoIdsMax = 3;
+
+
+
+
+export const UpdateLostItemBody = zod.object({
+  "category": zod.enum(['Golf clubs', 'Golf headcovers', 'Rangefinders', 'Golf accessories', 'Clothing', 'Phones and electronics', 'Keys', 'Wallets and personal belongings', 'Other']),
+  "description": zod.string().min(1).max(updateLostItemBodyOneDescriptionMax),
+  "locationFound": zod.string().min(1).max(updateLostItemBodyOneLocationFoundMax),
+  "dateFound": zod.string().regex(updateLostItemBodyOneDateFoundRegExp),
+  "brand": zod.string().max(updateLostItemBodyOneBrandMax).optional(),
+  "colour": zod.string().max(updateLostItemBodyOneColourMax).optional(),
+  "identifyingMarks": zod.string().max(updateLostItemBodyOneIdentifyingMarksMax).optional(),
+  "cartNumber": zod.string().max(updateLostItemBodyOneCartNumberMax).optional(),
+  "suspectedOwner": zod.string().max(updateLostItemBodyOneSuspectedOwnerMax).optional(),
+  "memberId": zod.string().max(updateLostItemBodyOneMemberIdMax).optional(),
+  "storageLocation": zod.string().max(updateLostItemBodyOneStorageLocationMax).optional(),
+  "notes": zod.string().max(updateLostItemBodyOneNotesMax).optional(),
+  "photoIds": zod.array(zod.string()).max(updateLostItemBodyOnePhotoIdsMax).optional()
+}).and(zod.object({
+  "revision": zod.number().int().min(1)
+}))
+
+export const updateLostItemResponseOneDescriptionMax = 500;
+
+export const updateLostItemResponseOneLocationFoundMax = 160;
+
+export const updateLostItemResponseOneDateFoundRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateLostItemResponseOneBrandMax = 100;
+
+export const updateLostItemResponseOneColourMax = 80;
+
+export const updateLostItemResponseOneIdentifyingMarksMax = 500;
+
+export const updateLostItemResponseOneCartNumberMax = 40;
+
+export const updateLostItemResponseOneSuspectedOwnerMax = 160;
+
+export const updateLostItemResponseOneMemberIdMax = 100;
+
+export const updateLostItemResponseOneStorageLocationMax = 160;
+
+export const updateLostItemResponseOneNotesMax = 2000;
+
+export const updateLostItemResponseOnePhotoIdsMax = 3;
+
+
+
+export const UpdateLostItemResponse = zod.object({
+  "category": zod.enum(['Golf clubs', 'Golf headcovers', 'Rangefinders', 'Golf accessories', 'Clothing', 'Phones and electronics', 'Keys', 'Wallets and personal belongings', 'Other']),
+  "description": zod.string().min(1).max(updateLostItemResponseOneDescriptionMax),
+  "locationFound": zod.string().min(1).max(updateLostItemResponseOneLocationFoundMax),
+  "dateFound": zod.string().regex(updateLostItemResponseOneDateFoundRegExp),
+  "brand": zod.string().max(updateLostItemResponseOneBrandMax).optional(),
+  "colour": zod.string().max(updateLostItemResponseOneColourMax).optional(),
+  "identifyingMarks": zod.string().max(updateLostItemResponseOneIdentifyingMarksMax).optional(),
+  "cartNumber": zod.string().max(updateLostItemResponseOneCartNumberMax).optional(),
+  "suspectedOwner": zod.string().max(updateLostItemResponseOneSuspectedOwnerMax).optional(),
+  "memberId": zod.string().max(updateLostItemResponseOneMemberIdMax).optional(),
+  "storageLocation": zod.string().max(updateLostItemResponseOneStorageLocationMax).optional(),
+  "notes": zod.string().max(updateLostItemResponseOneNotesMax).optional(),
+  "photoIds": zod.array(zod.string()).max(updateLostItemResponseOnePhotoIdsMax).optional()
+}).and(zod.object({
+  "id": zod.string(),
+  "revision": zod.number().int(),
+  "status": zod.enum(['available', 'awaiting_pickup', 'returned', 'donated', 'discarded']),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string(),
+  "loggedById": zod.string(),
+  "loggedBy": zod.string(),
+  "ageDays": zod.number().int(),
+  "photos": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "url": zod.string(),
+  "size": zod.number().int(),
+  "contentType": zod.string()
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string(),
+  "action": zod.string(),
+  "at": zod.string(),
+  "staffId": zod.string(),
+  "staffName": zod.string(),
+  "note": zod.string()
+})),
+  "returnRecord": zod.object({
+  "recipient": zod.string(),
+  "memberId": zod.string().optional(),
+  "at": zod.string(),
+  "staffId": zod.string(),
+  "staffName": zod.string(),
+  "notes": zod.string()
+}).optional()
+}))
+
+
+export const ChangeLostItemStatusParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+
+export const changeLostItemStatusBodyRecipientMax = 160;
+
+export const changeLostItemStatusBodyMemberIdMax = 100;
+
+export const changeLostItemStatusBodyNotesMax = 1000;
+
+
+
+export const ChangeLostItemStatusBody = zod.object({
+  "action": zod.enum(['available', 'awaiting_pickup', 'returned', 'donated', 'discarded', 'retain']),
+  "revision": zod.number().int().min(1),
+  "confirmed": zod.boolean(),
+  "recipient": zod.string().max(changeLostItemStatusBodyRecipientMax).optional(),
+  "memberId": zod.string().max(changeLostItemStatusBodyMemberIdMax).optional(),
+  "notes": zod.string().max(changeLostItemStatusBodyNotesMax).optional()
+})
+
+export const changeLostItemStatusResponseOneDescriptionMax = 500;
+
+export const changeLostItemStatusResponseOneLocationFoundMax = 160;
+
+export const changeLostItemStatusResponseOneDateFoundRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const changeLostItemStatusResponseOneBrandMax = 100;
+
+export const changeLostItemStatusResponseOneColourMax = 80;
+
+export const changeLostItemStatusResponseOneIdentifyingMarksMax = 500;
+
+export const changeLostItemStatusResponseOneCartNumberMax = 40;
+
+export const changeLostItemStatusResponseOneSuspectedOwnerMax = 160;
+
+export const changeLostItemStatusResponseOneMemberIdMax = 100;
+
+export const changeLostItemStatusResponseOneStorageLocationMax = 160;
+
+export const changeLostItemStatusResponseOneNotesMax = 2000;
+
+export const changeLostItemStatusResponseOnePhotoIdsMax = 3;
+
+
+
+export const ChangeLostItemStatusResponse = zod.object({
+  "category": zod.enum(['Golf clubs', 'Golf headcovers', 'Rangefinders', 'Golf accessories', 'Clothing', 'Phones and electronics', 'Keys', 'Wallets and personal belongings', 'Other']),
+  "description": zod.string().min(1).max(changeLostItemStatusResponseOneDescriptionMax),
+  "locationFound": zod.string().min(1).max(changeLostItemStatusResponseOneLocationFoundMax),
+  "dateFound": zod.string().regex(changeLostItemStatusResponseOneDateFoundRegExp),
+  "brand": zod.string().max(changeLostItemStatusResponseOneBrandMax).optional(),
+  "colour": zod.string().max(changeLostItemStatusResponseOneColourMax).optional(),
+  "identifyingMarks": zod.string().max(changeLostItemStatusResponseOneIdentifyingMarksMax).optional(),
+  "cartNumber": zod.string().max(changeLostItemStatusResponseOneCartNumberMax).optional(),
+  "suspectedOwner": zod.string().max(changeLostItemStatusResponseOneSuspectedOwnerMax).optional(),
+  "memberId": zod.string().max(changeLostItemStatusResponseOneMemberIdMax).optional(),
+  "storageLocation": zod.string().max(changeLostItemStatusResponseOneStorageLocationMax).optional(),
+  "notes": zod.string().max(changeLostItemStatusResponseOneNotesMax).optional(),
+  "photoIds": zod.array(zod.string()).max(changeLostItemStatusResponseOnePhotoIdsMax).optional()
+}).and(zod.object({
+  "id": zod.string(),
+  "revision": zod.number().int(),
+  "status": zod.enum(['available', 'awaiting_pickup', 'returned', 'donated', 'discarded']),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string(),
+  "loggedById": zod.string(),
+  "loggedBy": zod.string(),
+  "ageDays": zod.number().int(),
+  "photos": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "url": zod.string(),
+  "size": zod.number().int(),
+  "contentType": zod.string()
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string(),
+  "action": zod.string(),
+  "at": zod.string(),
+  "staffId": zod.string(),
+  "staffName": zod.string(),
+  "note": zod.string()
+})),
+  "returnRecord": zod.object({
+  "recipient": zod.string(),
+  "memberId": zod.string().optional(),
+  "at": zod.string(),
+  "staffId": zod.string(),
+  "staffName": zod.string(),
+  "notes": zod.string()
+}).optional()
+}))
+
+
+export const searchLostFoundMembersQueryQMax = 100;
+
+
+
+export const SearchLostFoundMembersQueryParams = zod.object({
+  "q": zod.coerce.string().max(searchLostFoundMembersQueryQMax)
+})
+
+export const SearchLostFoundMembersResponseItem = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "slot": zod.string(),
+  "memberNumber": zod.string().optional()
+})
+export const SearchLostFoundMembersResponse = zod.array(SearchLostFoundMembersResponseItem)
+
+
+export const GetLostFoundMetricsQueryParams = zod.object({
+  "from": zod.coerce.string().optional(),
+  "to": zod.coerce.string().optional()
+})
+
+export const GetLostFoundMetricsResponse = zod.object({
+  "totalFound": zod.number().int(),
+  "totalReturned": zod.number().int(),
+  "returnRate": zod.number(),
+  "unclaimed": zod.number().int(),
+  "categories": zod.array(zod.object({
+  "label": zod.string(),
+  "count": zod.number().int()
+})),
+  "locations": zod.array(zod.object({
+  "label": zod.string(),
+  "count": zod.number().int()
+})),
+  "trends": zod.array(zod.object({
+  "label": zod.string(),
+  "count": zod.number().int()
+})),
+  "definition": zod.string()
+})
+
+
+export const requestLostPhotoUploadBodyNameMax = 160;
+
+export const requestLostPhotoUploadBodySizeMax = 5242880;
+
+
+
+export const RequestLostPhotoUploadBody = zod.object({
+  "name": zod.string().min(1).max(requestLostPhotoUploadBodyNameMax),
+  "size": zod.number().int().min(1).max(requestLostPhotoUploadBodySizeMax),
+  "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp'])
+})
+
+export const RequestLostPhotoUploadResponse = zod.object({
+  "uploadId": zod.string(),
+  "uploadURL": zod.string()
+})
+
+
+export const completeLostPhotoUploadBodyUploadIdMax = 100;
+
+
+
+export const CompleteLostPhotoUploadBody = zod.object({
+  "uploadId": zod.string().max(completeLostPhotoUploadBodyUploadIdMax)
+})
+
+export const CompleteLostPhotoUploadResponse = zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "url": zod.string(),
+  "size": zod.number().int(),
+  "contentType": zod.string()
+})
+
+
+export const GetLostPhotoParams = zod.object({
+  "id": zod.coerce.string()
+})
+
+export const GetLostPhotoResponse = zod.unknown()
+
+
+export const identifyLostPhotoBodyUploadIdMax = 100;
+
+
+
+export const IdentifyLostPhotoBody = zod.object({
+  "uploadId": zod.string().max(identifyLostPhotoBodyUploadIdMax)
+})
+
+export const identifyLostPhotoResponseSuggestionsDescriptionMax = 500;
+
+export const identifyLostPhotoResponseSuggestionsLocationFoundMax = 160;
+
+export const identifyLostPhotoResponseSuggestionsDateFoundRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const identifyLostPhotoResponseSuggestionsBrandMax = 100;
+
+export const identifyLostPhotoResponseSuggestionsColourMax = 80;
+
+export const identifyLostPhotoResponseSuggestionsIdentifyingMarksMax = 500;
+
+export const identifyLostPhotoResponseSuggestionsCartNumberMax = 40;
+
+export const identifyLostPhotoResponseSuggestionsSuspectedOwnerMax = 160;
+
+export const identifyLostPhotoResponseSuggestionsMemberIdMax = 100;
+
+export const identifyLostPhotoResponseSuggestionsStorageLocationMax = 160;
+
+export const identifyLostPhotoResponseSuggestionsNotesMax = 2000;
+
+export const identifyLostPhotoResponseSuggestionsPhotoIdsMax = 3;
+
+
+
+export const IdentifyLostPhotoResponse = zod.object({
+  "available": zod.boolean(),
+  "message": zod.string(),
+  "suggestions": zod.object({
+  "category": zod.enum(['Golf clubs', 'Golf headcovers', 'Rangefinders', 'Golf accessories', 'Clothing', 'Phones and electronics', 'Keys', 'Wallets and personal belongings', 'Other']),
+  "description": zod.string().min(1).max(identifyLostPhotoResponseSuggestionsDescriptionMax),
+  "locationFound": zod.string().min(1).max(identifyLostPhotoResponseSuggestionsLocationFoundMax),
+  "dateFound": zod.string().regex(identifyLostPhotoResponseSuggestionsDateFoundRegExp),
+  "brand": zod.string().max(identifyLostPhotoResponseSuggestionsBrandMax).optional(),
+  "colour": zod.string().max(identifyLostPhotoResponseSuggestionsColourMax).optional(),
+  "identifyingMarks": zod.string().max(identifyLostPhotoResponseSuggestionsIdentifyingMarksMax).optional(),
+  "cartNumber": zod.string().max(identifyLostPhotoResponseSuggestionsCartNumberMax).optional(),
+  "suspectedOwner": zod.string().max(identifyLostPhotoResponseSuggestionsSuspectedOwnerMax).optional(),
+  "memberId": zod.string().max(identifyLostPhotoResponseSuggestionsMemberIdMax).optional(),
+  "storageLocation": zod.string().max(identifyLostPhotoResponseSuggestionsStorageLocationMax).optional(),
+  "notes": zod.string().max(identifyLostPhotoResponseSuggestionsNotesMax).optional(),
+  "photoIds": zod.array(zod.string()).max(identifyLostPhotoResponseSuggestionsPhotoIdsMax).optional()
+}).optional()
+})
+
+
 export const GetAnalyticsSeriesQueryParams = zod.object({
   "from": zod.coerce.string().optional(),
   "to": zod.coerce.string().optional(),
