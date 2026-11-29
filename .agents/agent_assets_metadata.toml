@@ -14,3 +14,17 @@ mtime_ms = 1795538911729
 storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:876cc4f9-c297-43ee-8abf-f8c4eab9c47f/9b4962eb-020d-40c1-9f10-b818d975eaa8/37912eb6-b687-495a-84a8-59ebc377354a"
 storage_version_token = "1795538942312019"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "K4XiXmC-YoA30jhDlhztb"
+uri = "file://docs/redesign-audit.md"
+type = "text"
+title = "Racked & Ready 2.0 implementation report"
+description = "Navigation map, full modified-file list, verification results, remaining test limits, and demonstration instructions."
+logical_id = "111c0666-8fd5-422e-b598-e53a87567aa8"
+content_hash = "sha256:df493529294f6dce5aaeb5d52b1ffce32a87fbe12a947ed2b9236331823b10ec"
+size = 12257
+mtime_ms = 1795986128995
+storage_uri = "gcs://replit-rams-assets-kirk/rams/assets/repl:876cc4f9-c297-43ee-8abf-f8c4eab9c47f/111c0666-8fd5-422e-b598-e53a87567aa8/19fae149-26a5-4303-8184-86049d4905ee"
+storage_version_token = "1795986146593388"
+content_type = "text/markdown"

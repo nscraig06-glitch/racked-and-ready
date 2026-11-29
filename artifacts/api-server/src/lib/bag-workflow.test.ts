@@ -2,11 +2,17 @@ import { strict as assert } from "node:assert";
 import { currentBag, recentChange } from "./bag-workflow";
 import { demoState } from "./operation-seed";
 import { commit } from "./tee-import";
-import { actor, supervisor } from "./operation-store";
+import { actor, supervisor, hashSecret, verifyPin } from "./operation-store";
 import { boardFor, changeStatus } from "../routes/bags";
 import type { Context } from "./operation-types";
 
 const state = demoState();
+// The redesign must retain actual PIN verification; demo-mode bypass is not proof.
+const pinStaff = { ...state.staff[0]!, pinHash: hashSecret("7351"), failedAttempts: 0, lockedUntil: 0 };
+assert.throws(() => verifyPin(pinStaff, "7350", false), /Incorrect PIN/);
+assert.equal(pinStaff.failedAttempts, 1);
+verifyPin(pinStaff, "7351", false);
+assert.equal(pinStaff.failedAttempts, 0);
 const task = state.tasks[0];
 const clock = new Date("2026-11-19T19:00:00Z"); // noon Mountain
 task.date = "2026-11-19"; task.teeTime = "14:30"; task.changedAt = "2026-11-18T00:00:00Z";

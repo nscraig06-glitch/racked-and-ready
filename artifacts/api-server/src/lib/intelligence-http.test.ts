@@ -24,6 +24,17 @@ async function run() {
     a.equal(row.rows.length, 1); return row.rows[0].data;
   }
   const original = await snapshot(), registry = JSON.stringify(original.bags);
+  const preservedOperations = JSON.stringify({ tasks: original.tasks, imports: original.imports, staff: original.staff,
+    reports: original.reports, evidence: original.evidence, storageMap: original.storageMap, lostFound: original.lostFound });
+  const overview = await request("/overview");
+  a.equal(overview.date, localDate());
+  a.equal(overview.canManage, true);
+  a.ok(overview.management);
+  a.equal(overview.stats.openIssues, original.reports.filter((r: { resolved: boolean }) => !r.resolved).length);
+  a.equal(overview.briefing.mode, "rules");
+  const afterOverview = await snapshot();
+  a.equal(preservedOperations, JSON.stringify({ tasks: afterOverview.tasks, imports: afterOverview.imports, staff: afterOverview.staff,
+    reports: afterOverview.reports, evidence: afterOverview.evidence, storageMap: afterOverview.storageMap, lostFound: afterOverview.lostFound }));
   const room = await request("/bag-room/layout");
   a.equal(room.slots.length, 500); a.ok(room.published.racks.length > 1);
   const today = localDate(), params = `?from=${shiftDate(today, -6)}&to=${today}`;
@@ -67,6 +78,7 @@ async function run() {
     e.taskId === task.id && e.to === "racked" && e.cleaning === "cleaned"));
   a.equal((await request(`/bag-room/search?q=${encodeURIComponent(task.slot)}`))[0].label, task.slot);
   await request("/shift", "POST", { action: "kiosk_on" });
+  await request("/overview", "GET", undefined, 403);
   const idleBefore = (await pool.query("SELECT data FROM device_sessions WHERE id=$1", [namespace.slice(5)])).rows[0].data.selectedAt;
   for (const path of ["/bag-room/layout", "/intelligence/alerts", `/bag-room/search?q=${encodeURIComponent(task.slot)}`]) await request(path);
   a.equal((await pool.query("SELECT data FROM device_sessions WHERE id=$1", [namespace.slice(5)])).rows[0].data.selectedAt, idleBefore);

@@ -61,7 +61,7 @@ export function StaffSignInPage() {
           onSubmit={(e) => {
             e.preventDefault();
             shift.mutate({ data: { action: 'phone_login', staffId: name.trim(), pin, accessCode: code.trim() } }, {
-              onSuccess: (ws) => { toast({ title: `Welcome, ${name.trim().split(' ')[0]}`, description: ws.clubName }); nav('/pull-list'); },
+              onSuccess: (ws) => { toast({ title: `Welcome, ${name.trim().split(' ')[0]}`, description: ws.clubName }); nav('/overview'); },
               onSettled: () => invalidateAll(qc),
             });
           }}

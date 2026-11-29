@@ -120,21 +120,22 @@ export function InlineError({ error }: { error: unknown }) {
 
 export function EmptyState({ title, body, action, icon }: { title: string; body: string; action?: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="rise dimple-bg flex flex-col items-center gap-3 rounded-3xl border-2 border-dashed px-6 py-14 text-center" data-testid="empty-state">
+    <div className="rise dimple-bg flex flex-col items-center gap-3 rounded-2xl border border-dashed px-6 py-12 text-center" data-testid="empty-state">
       <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-secondary text-primary">{icon}</div>
-      <h3 className="font-display text-2xl font-bold">{title}</h3>
+      <h3 className="font-display text-xl font-bold">{title}</h3>
       <p className="max-w-md text-base text-muted-foreground">{body}</p>
       {action}
     </div>
   );
 }
 
-export function PageHeader({ kicker, title, children }: { kicker?: string; title: string; children?: ReactNode }) {
+export function PageHeader({ kicker, title, description, children }: { kicker?: string; title: string; description?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="rise mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-      <div>
-        {kicker && <div className="mb-1 text-xs font-bold uppercase tracking-[0.2em] text-accent">{kicker}</div>}
-        <h1 className="font-display text-4xl font-extrabold leading-none md:text-5xl" data-testid="text-page-title">{title}</h1>
+    <div className="rise mb-6 flex flex-col gap-4 border-b pb-5 md:flex-row md:items-end md:justify-between">
+      <div className="min-w-0">
+        {kicker && <div className="mb-1.5 text-sm font-medium text-muted-foreground" data-testid="text-page-kicker">{kicker}</div>}
+        <h1 className="font-display text-3xl font-bold leading-tight md:text-4xl" data-testid="text-page-title">{title}</h1>
+        {description && <p className="mt-1.5 max-w-2xl text-base text-muted-foreground">{description}</p>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
     </div>
@@ -148,13 +149,13 @@ export function Stat({ label, value, tone, onClick, active }: { label: string; v
       onClick={onClick}
       disabled={!onClick}
       className={cn(
-        'min-h-12 rounded-2xl border bg-card px-4 py-3 text-left transition-transform active:scale-[0.98] disabled:cursor-default',
-        active && 'border-primary ring-2 ring-primary/20',
+        'min-h-12 rounded-xl border bg-card px-4 py-3 text-left transition-[transform,border-color] enabled:hover:border-primary/40 active:scale-[0.98] disabled:cursor-default',
+        active && 'border-primary ring-2 ring-primary/15',
       )}
       data-testid={`stat-${label.toLowerCase().replace(/\s+/g, '-')}`}
     >
-      <div className="text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">{label}</div>
-      <div className={cn('font-display text-3xl font-extrabold tabular-nums', tone)}>{value}</div>
+      <div className="text-sm font-medium text-muted-foreground">{label}</div>
+      <div className={cn('mt-0.5 font-display text-3xl font-bold tabular-nums', tone)}>{value}</div>
     </button>
   );
 }

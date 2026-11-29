@@ -289,6 +289,46 @@ try {
   assert.match(await evaluate(`document.querySelector('[data-testid="select-staff-role"]').innerText`), /Admin/);
   console.log('PASS mobile staff dialog typing and role selection');
 
+  await press('Escape', 'Escape', 27);
+  const noOverflow = async (label) => {
+    const size = await evaluate(`({page:document.documentElement.scrollWidth,viewport:document.documentElement.clientWidth})`);
+    assert.ok(size.page <= size.viewport + 1, `${label}: ${size.page}px exceeds ${size.viewport}px`);
+  };
+  const dialogFits = async () => {
+    const size = await evaluate(`(()=>{const d=document.querySelector('[data-testid="dialog-report"]'),r=d.getBoundingClientRect();return{scroll:d.scrollWidth,width:d.clientWidth,left:r.left,right:r.right,viewport:innerWidth}})()`);
+    assert.ok(size.scroll <= size.width + 1, `Report content overflows: ${JSON.stringify(size)}`);
+    assert.ok(size.left >= 0 && size.right <= size.viewport, 'Report must stay within the phone viewport');
+  };
+  await navigate('/kiosk', '[data-testid="kiosk-home-report"]');
+  await noOverflow('Phone kiosk');
+  const exitRect = await evaluate(`(()=>{const r=document.querySelector('[data-testid="button-exit-kiosk"]').getBoundingClientRect();return{right:r.right,viewport:innerWidth}})()`);
+  assert.ok(exitRect.right <= exitRect.viewport, 'Supervisor exit must not be clipped');
+  console.log('PASS phone kiosk header and document fit');
+  await click('[data-testid="kiosk-home-report"]');
+  await waitFor(visible('[data-testid="dialog-report"]'), 'kiosk report dialog');
+  assert.equal(await evaluate(`!!document.querySelector('[data-testid="button-type-cleaning"]')`), false, 'Demo kiosk must also hide supervisor complaints');
+  await dialogFits();
+  await press('Escape', 'Escape', 27);
+  await waitFor(`!document.querySelector('[data-testid="dialog-report"]')`, 'report closing animation');
+  await click('[data-testid="button-exit-kiosk"]');
+  await waitFor(visible('[data-testid="button-confirm-exit"]'), 'protected kiosk exit');
+  assert.equal(await evaluate(`fetch('/api/workspace').then(r=>r.json()).then(w=>w.demo)`), true, 'Exit test may change only the isolated demo session');
+  await click('[data-testid="button-confirm-exit"]');
+  await waitFor(`location.pathname==='/overview'&&!!document.querySelector('[data-testid="kpi-to-pull"]')`, 'exit to Overview');
+  console.log('PASS kiosk-specific reporting and exit to Overview');
+  await click('[data-testid="button-overview-report"]');
+  await waitFor(visible('[data-testid="dialog-report"]'), 'overview report dialog');
+  await dialogFits();
+  assert.equal(await evaluate(`!!document.querySelector('[data-testid="button-type-cleaning"]')`), true, 'Normal demo supervisor retains cleaning complaints');
+  await press('Escape', 'Escape', 27);
+  console.log('PASS phone report dialog fit and normal supervisor permissions');
+  await send('Emulation.setDeviceMetricsOverride', { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false });
+  await navigate('/cleaning', '[data-testid^="card-task-"]');
+  await noOverflow('Tablet cleaning');
+  const overlap = await evaluate(`(()=>{for(const c of document.querySelectorAll('[data-testid^="card-task-"]')){const n=c.querySelector('[data-testid^="text-name-"]'),s=[...c.querySelectorAll('span')].find(x=>x.textContent==='Returned');if(!n||!s)continue;const a=n.getBoundingClientRect(),b=s.getBoundingClientRect();if(a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top)return true}return false})()`);
+  assert.equal(overlap, false, 'Task status must not overlap its bag name');
+  console.log('PASS tablet task-card wrapping and document fit');
+
   await delay(500);
   assert.deepEqual(consoleErrors, [], `Browser console errors: ${consoleErrors.join(' | ')}`);
   const serverErrors = badResponses.filter((entry) => entry.startsWith('5'));
@@ -297,7 +337,7 @@ try {
   if (badResponses.length || failedRequests.length) {
     console.log(JSON.stringify({ badResponses, failedRequests }, null, 2));
   }
-  console.log('All input interaction checks passed. Forms were left unsubmitted.');
+  console.log('All input and responsive checks passed. Forms were left unsubmitted; only isolated-demo kiosk exit was exercised.');
 } finally {
   socket?.close();
   const exited = browser.exitCode !== null

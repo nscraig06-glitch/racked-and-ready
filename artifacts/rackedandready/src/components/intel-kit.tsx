@@ -78,8 +78,8 @@ export function SectionTitle({ kicker, title, right }: { kicker?: string; title:
   return (
     <div className="mb-3 flex flex-wrap items-end justify-between gap-2">
       <div>
-        {kicker && <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-accent">{kicker}</div>}
-        <h2 className="font-display text-2xl font-extrabold leading-tight">{title}</h2>
+        {kicker && <div className="text-sm font-medium text-muted-foreground">{kicker}</div>}
+        <h2 className="font-display text-xl font-bold leading-tight md:text-2xl">{title}</h2>
       </div>
       {right}
     </div>
@@ -87,7 +87,7 @@ export function SectionTitle({ kicker, title, right }: { kicker?: string; title:
 }
 
 export function Panel({ children, className, testId }: { children: ReactNode; className?: string; testId?: string }) {
-  return <section className={cn('rise rounded-3xl border bg-card p-4 md:p-5', className)} data-testid={testId}>{children}</section>;
+  return <section className={cn('rise rounded-2xl border bg-card p-4 md:p-5', className)} data-testid={testId}>{children}</section>;
 }
 
 export function BlockSkeleton({ h = 'h-40' }: { h?: string }) {

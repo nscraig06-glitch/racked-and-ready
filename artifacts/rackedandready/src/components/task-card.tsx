@@ -59,7 +59,7 @@ export function TaskCard({
   return (
     <div
       className={cn(
-        'rise group relative flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-3 transition-colors md:flex-nowrap md:gap-4 md:p-4',
+        'rise group relative flex flex-wrap items-center gap-3 rounded-2xl border bg-card p-3 transition-colors md:gap-4 md:p-4',
         selected && 'border-primary bg-[hsl(46_95%_58%/0.12)] ring-2 ring-primary/30',
         urgent && 'border-2 border-accent shadow-[0_0_0_4px_hsl(var(--accent)/0.12)]',
         recent && !urgent && 'border-2 border-[hsl(46_90%_45%)] bg-[hsl(46_95%_58%/0.1)] shadow-[0_0_0_4px_hsl(46_95%_58%/0.18)]',

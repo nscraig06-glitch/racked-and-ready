@@ -8,6 +8,74 @@
 import * as zod from 'zod';
 
 
+export const GetOverviewResponse = zod.object({
+  "date": zod.string(),
+  "generatedAt": zod.string(),
+  "clubName": zod.string(),
+  "canManage": zod.boolean(),
+  "canAdmin": zod.boolean(),
+  "stats": zod.object({
+  "toPull": zod.number().int(),
+  "pulled": zod.number().int(),
+  "awaitingCleaning": zod.number().int(),
+  "racked": zod.number().int(),
+  "upcomingTeeTimes": zod.number().int(),
+  "openIssues": zod.number().int()
+}),
+  "briefing": zod.object({
+  "answer": zod.string(),
+  "facts": zod.array(zod.string()),
+  "actions": zod.array(zod.object({
+  "label": zod.string(),
+  "href": zod.string()
+})),
+  "mode": zod.enum(['rules']),
+  "generatedAt": zod.string(),
+  "coverage": zod.string()
+}),
+  "alerts": zod.array(zod.object({
+  "id": zod.string(),
+  "category": zod.string(),
+  "priority": zod.enum(['critical', 'high', 'medium', 'informational']),
+  "title": zod.string(),
+  "explanation": zod.string(),
+  "bagId": zod.string(),
+  "name": zod.string(),
+  "slot": zod.string(),
+  "eventAt": zod.string(),
+  "action": zod.string(),
+  "href": zod.string(),
+  "mapHref": zod.string(),
+  "acknowledged": zod.boolean(),
+  "resolvedAt": zod.string()
+})),
+  "upcoming": zod.array(zod.object({
+  "teeTime": zod.string(),
+  "players": zod.number().int(),
+  "storedBags": zod.number().int(),
+  "pendingBags": zod.number().int(),
+  "guestPlayers": zod.number().int(),
+  "href": zod.string()
+})),
+  "upcomingTotal": zod.number().int(),
+  "management": zod.object({
+  "openIncidents": zod.number().int(),
+  "metrics": zod.array(zod.object({
+  "key": zod.string(),
+  "label": zod.string(),
+  "value": zod.number().nullable(),
+  "previous": zod.number().nullish(),
+  "unit": zod.string(),
+  "definition": zod.string(),
+  "note": zod.string()
+})),
+  "notifications": zod.array(zod.string()),
+  "coverage": zod.string()
+}).optional(),
+  "coverage": zod.string()
+})
+
+
 export const GetLostFoundConfigResponse = zod.object({
   "retentionDays": zod.number().int(),
   "canManage": zod.boolean(),

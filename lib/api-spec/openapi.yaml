@@ -6,6 +6,15 @@ info:
 servers:
   - url: /api
 paths:
+  /overview:
+    get:
+      operationId: getOverview
+      responses:
+        "200":
+          description: Authorized current operational overview without changing source records
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OperationsOverview" }
   /lost-found/config:
     get:
       operationId: getLostFoundConfig
@@ -620,6 +629,50 @@ paths:
               schema: { $ref: "#/components/schemas/Success" }
 components:
   schemas:
+    OverviewStats:
+      type: object
+      required: [toPull, pulled, awaitingCleaning, racked, upcomingTeeTimes, openIssues]
+      properties:
+        toPull: { type: integer }
+        pulled: { type: integer }
+        awaitingCleaning: { type: integer }
+        racked: { type: integer }
+        upcomingTeeTimes: { type: integer }
+        openIssues: { type: integer }
+    UpcomingOperation:
+      type: object
+      required: [teeTime, players, storedBags, pendingBags, guestPlayers, href]
+      properties:
+        teeTime: { type: string }
+        players: { type: integer }
+        storedBags: { type: integer }
+        pendingBags: { type: integer }
+        guestPlayers: { type: integer }
+        href: { type: string }
+    OverviewManagement:
+      type: object
+      required: [openIncidents, metrics, notifications, coverage]
+      properties:
+        openIncidents: { type: integer }
+        metrics: { type: array, items: { $ref: "#/components/schemas/AnalyticsMetric" } }
+        notifications: { type: array, items: { type: string } }
+        coverage: { type: string }
+    OperationsOverview:
+      type: object
+      required: [date, generatedAt, clubName, canManage, canAdmin, stats, briefing, alerts, upcoming, upcomingTotal, coverage]
+      properties:
+        date: { type: string }
+        generatedAt: { type: string }
+        clubName: { type: string }
+        canManage: { type: boolean }
+        canAdmin: { type: boolean }
+        stats: { $ref: "#/components/schemas/OverviewStats" }
+        briefing: { $ref: "#/components/schemas/AssistantReply" }
+        alerts: { type: array, items: { $ref: "#/components/schemas/OperationalAlert" } }
+        upcoming: { type: array, items: { $ref: "#/components/schemas/UpcomingOperation" } }
+        upcomingTotal: { type: integer }
+        management: { $ref: "#/components/schemas/OverviewManagement" }
+        coverage: { type: string }
     LostCategory:
       type: string
       enum: [Golf clubs, Golf headcovers, Rangefinders, Golf accessories, Clothing, Phones and electronics, Keys, Wallets and personal belongings, Other]

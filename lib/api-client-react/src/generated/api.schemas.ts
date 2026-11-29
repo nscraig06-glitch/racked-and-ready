@@ -5,6 +5,106 @@
  * Racked & Ready bag room operations
  * OpenAPI spec version: 1.0.0
  */
+export interface OverviewStats {
+  toPull: number;
+  pulled: number;
+  awaitingCleaning: number;
+  racked: number;
+  upcomingTeeTimes: number;
+  openIssues: number;
+}
+
+export interface UpcomingOperation {
+  teeTime: string;
+  players: number;
+  storedBags: number;
+  pendingBags: number;
+  guestPlayers: number;
+  href: string;
+}
+
+export interface AnalyticsMetric {
+  key: string;
+  label: string;
+  /** @nullable */
+  value: number | null;
+  /** @nullable */
+  previous?: number | null;
+  unit: string;
+  definition: string;
+  note: string;
+}
+
+export interface OverviewManagement {
+  openIncidents: number;
+  metrics: AnalyticsMetric[];
+  notifications: string[];
+  coverage: string;
+}
+
+export interface ActionLink {
+  label: string;
+  href: string;
+}
+
+export type AssistantReplyMode = typeof AssistantReplyMode[keyof typeof AssistantReplyMode];
+
+
+export const AssistantReplyMode = {
+  rules: 'rules',
+} as const;
+
+export interface AssistantReply {
+  answer: string;
+  facts: string[];
+  actions: ActionLink[];
+  mode: AssistantReplyMode;
+  generatedAt: string;
+  coverage: string;
+}
+
+export type OperationalAlertPriority = typeof OperationalAlertPriority[keyof typeof OperationalAlertPriority];
+
+
+export const OperationalAlertPriority = {
+  critical: 'critical',
+  high: 'high',
+  medium: 'medium',
+  informational: 'informational',
+} as const;
+
+export interface OperationalAlert {
+  id: string;
+  category: string;
+  priority: OperationalAlertPriority;
+  title: string;
+  explanation: string;
+  bagId: string;
+  name: string;
+  slot: string;
+  eventAt: string;
+  action: string;
+  href: string;
+  mapHref: string;
+  acknowledged: boolean;
+  resolvedAt: string;
+}
+
+export interface OperationsOverview {
+  date: string;
+  generatedAt: string;
+  clubName: string;
+  canManage: boolean;
+  canAdmin: boolean;
+  stats: OverviewStats;
+  briefing: AssistantReply;
+  alerts: OperationalAlert[];
+  upcoming: UpcomingOperation[];
+  upcomingTotal: number;
+  management?: OverviewManagement;
+  coverage: string;
+}
+
 export type LostCategory = typeof LostCategory[keyof typeof LostCategory];
 
 
@@ -257,72 +357,12 @@ export interface IntelligencePreferences {
   warningMinutes: number;
 }
 
-export interface ActionLink {
-  label: string;
-  href: string;
-}
-
-export type AssistantReplyMode = typeof AssistantReplyMode[keyof typeof AssistantReplyMode];
-
-
-export const AssistantReplyMode = {
-  rules: 'rules',
-} as const;
-
-export interface AssistantReply {
-  answer: string;
-  facts: string[];
-  actions: ActionLink[];
-  mode: AssistantReplyMode;
-  generatedAt: string;
-  coverage: string;
-}
-
-export type OperationalAlertPriority = typeof OperationalAlertPriority[keyof typeof OperationalAlertPriority];
-
-
-export const OperationalAlertPriority = {
-  critical: 'critical',
-  high: 'high',
-  medium: 'medium',
-  informational: 'informational',
-} as const;
-
-export interface OperationalAlert {
-  id: string;
-  category: string;
-  priority: OperationalAlertPriority;
-  title: string;
-  explanation: string;
-  bagId: string;
-  name: string;
-  slot: string;
-  eventAt: string;
-  action: string;
-  href: string;
-  mapHref: string;
-  acknowledged: boolean;
-  resolvedAt: string;
-}
-
 export interface AlertBoard {
   active: OperationalAlert[];
   resolved: OperationalAlert[];
   generatedAt: string;
   warningMinutes: number;
   rules: string[];
-}
-
-export interface AnalyticsMetric {
-  key: string;
-  label: string;
-  /** @nullable */
-  value: number | null;
-  /** @nullable */
-  previous?: number | null;
-  unit: string;
-  definition: string;
-  note: string;
 }
 
 export interface AnalyticsPoint {

@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:overview": "esbuild src/lib/operations-overview.test.ts --bundle --platform=node --format=cjs --external:pg --external:@clerk/express --outfile=/tmp/rr-overview-test.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-overview-test.cjs",
     "test:lost-found": "esbuild src/lib/lost-found.test.ts --bundle --platform=node --format=cjs --external:pg --external:@clerk/express --outfile=/tmp/rr-lost-found-test.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-lost-found-test.cjs",
     "test:lost-found-http": "esbuild src/lib/lost-found-http.test.ts --bundle --platform=node --format=cjs --external:pg --external:sharp --outfile=/tmp/rr-lost-found-http.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-lost-found-http.cjs",
     "test:intelligence-http": "esbuild src/lib/intelligence-http.test.ts --bundle --platform=node --format=cjs --external:pg --external:@clerk/express --outfile=/tmp/rr-intelligence-http.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-intelligence-http.cjs",

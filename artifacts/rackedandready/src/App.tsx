@@ -20,6 +20,7 @@ import AnalyticsPage from '@/pages/analytics';
 import RackedAiPage from '@/pages/racked-ai';
 import BagRoomMapPage from '@/pages/bag-room-map';
 import LostFoundPage from '@/pages/lost-found';
+import OverviewPage from '@/pages/overview';
 import { AuthFrame, NoAccess, SetupPage, StaffSignInPage } from '@/pages/access';
 import { AppShell } from '@/components/app-shell';
 import { TaskOpsProvider } from '@/components/task-ops';
@@ -189,11 +190,11 @@ function Home() {
   if (!isLoaded) return <Splash />;
   if (isSignedIn || (ws && ws.authenticated && !ws.demo)) {
     if (ws?.needsSetup) return <Redirect to="/setup" />;
-    return <Redirect to="/pull-list" />;
+    return <Redirect to="/overview" />;
   }
   return (
     <AppShell>
-      <PullListPage />
+      <OverviewPage />
     </AppShell>
   );
 }
@@ -205,7 +206,7 @@ function Setup() {
   if (!isSignedIn) return <Redirect to="/sign-in" />;
   if (ws?.needsSetup) return <SetupPage />;
   if (ws?.demo) return <NoAccess />;
-  return <Redirect to="/pull-list" />;
+  return <Redirect to="/overview" />;
 }
 
 const page = (P: ComponentType, kiosk?: boolean) => () => <Ops page={P} kiosk={kiosk} />;
@@ -221,12 +222,13 @@ const AnalyticsRoute = page(AnalyticsPage);
 const AiRoute = page(RackedAiPage);
 const MapRoute = page(BagRoomMapPage);
 const LostFoundRoute = page(LostFoundPage);
+const OverviewRoute = page(OverviewPage);
 
 function RoutedErrorBoundary({ children }: { children: ReactNode }) {
   const [location] = useLocation();
   useEffect(() => {
     const titles: Record<string, string> = {
-      "/": "Pull list", "/pull-list": "Pull list", "/cleaning": "Clean & rack",
+      "/": "Overview", "/overview": "Overview", "/pull-list": "Pull list", "/cleaning": "Clean & rack",
       "/tee-sheet": "Tee sheet", "/registry": "Bag registry", "/reports": "Reports",
       "/activity": "Activity", "/settings": "Settings", "/analytics": "Club analytics", "/racked-ai": "Racked AI", "/bag-room-map": "Bag room map", "/lost-found": "Lost & Found", "/kiosk": "Bag room kiosk",
       "/setup": "Set up your club", "/staff-sign-in": "Staff sign-in",
@@ -248,6 +250,7 @@ function AppRoutes() {
             <TaskOpsProvider>
               <Switch>
                 <Route path="/" component={Home} />
+                <Route path="/overview" component={OverviewRoute} />
                 <Route path="/pull-list" component={PullRoute} />
                 <Route path="/cleaning" component={CleaningRoute} />
                 <Route path="/tee-sheet" component={TeeRoute} />

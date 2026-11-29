@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLocation } from 'wouter';
+import { useLocation, useSearch } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSaveSettings, useSaveStaff, useManageShift, useHealthCheck, getHealthCheckQueryKey, type StaffInput, type Role } from '@workspace/api-client-react';
 import { Plus, Pencil, Tablet, ShieldCheck, Activity as Pulse } from 'lucide-react';
@@ -30,6 +30,14 @@ export default function SettingsPage() {
   const [pinEvery, setPinEvery] = useState(false);
   const [code, setCode] = useState('');
   const [staffEdit, setStaffEdit] = useState<StaffInput | null>(null);
+  const section = new URLSearchParams(useSearch()).get('section');
+  const loaded = !!ws.data;
+  // /settings?section=appearance|staff scrolls the matching section into view.
+  useEffect(() => {
+    if (!loaded || (section !== 'appearance' && section !== 'staff')) return;
+    const t = setTimeout(() => document.getElementById(`settings-${section}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+    return () => clearTimeout(t);
+  }, [section, loaded]);
   const init = ws.data?.clubName;
   useEffect(() => {
     if (!ws.data) return;
@@ -52,9 +60,9 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <PageHeader kicker={w.clubName} title="Settings">
+      <PageHeader kicker={w.clubName} title={section === 'appearance' ? 'Club identity' : 'Settings'} description="Club details, colours, staff and the shared kiosk.">
         <Button
-          className="bg-accent border-accent text-accent-foreground"
+          variant="outline"
           disabled={shift.isPending}
           onClick={() => shift.mutate({ data: { action: 'kiosk_on' } }, { onSuccess: () => nav('/kiosk'), onError: (e) => toast({ title: 'Kiosk failed', description: (e as Error).message, variant: 'destructive' }), onSettled: () => invalidateAll(qc) })}
           data-testid="button-kiosk-on"
@@ -64,7 +72,7 @@ export default function SettingsPage() {
       </PageHeader>
       {!canEdit && <div className="flex items-center gap-2 rounded-2xl bg-secondary p-4 font-semibold"><ShieldCheck className="h-5 w-5" /> Admin access is needed to change club settings and staff.</div>}
 
-      <section className="rise grid gap-4 rounded-3xl border bg-card p-5 md:grid-cols-2">
+      <section className="rise grid gap-4 rounded-2xl border bg-card p-5 md:grid-cols-2">
         <h2 className="font-display text-2xl font-bold md:col-span-2">Club</h2>
         <div className="space-y-1.5"><Label>Club name</Label><Input className="h-12 text-base" value={club} disabled={!canEdit} onChange={(e) => setClub(e.target.value)} data-testid="input-club-name" /></div>
         <div className="space-y-1.5"><Label>New club access code (6+ chars, leave blank to keep)</Label><Input className="h-12 font-mono text-base" value={code} disabled={!canEdit} onChange={(e) => setCode(e.target.value)} data-testid="input-access-code" /></div>
@@ -74,9 +82,11 @@ export default function SettingsPage() {
         <Button className="md:w-fit" disabled={!canEdit || settings.isPending || (!!code && code.trim().length < 6)} onClick={saveClub} data-testid="button-save-settings">{settings.isPending ? 'Saving...' : 'Save club settings'}</Button>
       </section>
 
-      <AppearanceSettings appearance={w.appearance} canEdit={canBrand} />
+      <div id="settings-appearance" className="scroll-mt-20">
+        <AppearanceSettings appearance={w.appearance} canEdit={canBrand} />
+      </div>
 
-      <section className="rise rounded-3xl border bg-card p-5">
+      <section id="settings-staff" className="rise scroll-mt-20 rounded-2xl border bg-card p-5">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-display text-2xl font-bold">Staff</h2>
           <Button disabled={!canEdit} onClick={() => setStaffEdit({ name: '', role: 'staff', active: true, pin: '', email: '' })} data-testid="button-add-staff"><Plus /> Add staff</Button>

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useGetBoard, getGetBoardQueryKey, useAddGuestAsMember, type BagStatus } from '@workspace/api-client-react';
-import { Search, Bell, BellOff, ClipboardList, X, ArrowDownUp } from 'lucide-react';
+import { Search, Bell, BellOff, ClipboardList, X, ArrowDownUp, SlidersHorizontal, ChevronDown } from 'lucide-react';
 import { Link, useSearch } from 'wouter';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -79,6 +79,7 @@ export default function PullListPage() {
   const [status, setStatus] = useState<BagStatus | 'all'>('all');
   const [next2h, setNext2h] = useState(false);
   const [showRacked, setShowRacked] = useState(false);
+  const [advanced, setAdvanced] = useState(false);
   const [eodFirst, setEodFirst] = useState(readEodFirst);
   useEffect(() => {
     try {
@@ -220,13 +221,18 @@ export default function PullListPage() {
             <button type="button" onClick={() => setEodFirst(!eodFirst)} className={cn('flex min-h-12 items-center gap-2 rounded-xl border px-4 font-semibold', eodFirst && 'border-primary bg-primary text-primary-foreground')} aria-pressed={eodFirst} data-testid="toggle-eod-first">
               <ArrowDownUp className="h-4 w-4" /> {eodFirst ? 'Latest first' : 'Earliest first'}
             </button>
+            <Button variant="outline" aria-expanded={advanced} aria-controls="pull-advanced-options" onClick={() => setAdvanced(!advanced)} data-testid="button-pull-options">
+              <SlidersHorizontal className="h-4 w-4" /> More options{showRacked || sound ? ' · active' : ''}<ChevronDown className={cn('h-4 w-4', advanced && 'rotate-180')} />
+            </Button>
+          </div>
+        </div>
+        <div id="pull-advanced-options" hidden={!advanced} className={cn('flex flex-wrap items-center gap-2 rounded-xl border bg-card/60 p-3', !advanced && 'hidden')}>
             <label className="flex min-h-12 items-center gap-2 rounded-xl border px-3 font-semibold">
               <Switch checked={showRacked} onCheckedChange={setShowRacked} data-testid="switch-show-racked" /> Racked
             </label>
             <Button variant="outline" size="icon" onClick={() => { setSound(!sound); if (!sound) chime(); }} aria-label="Toggle chime" data-testid="button-chime">
               {sound ? <Bell className="!size-5" /> : <BellOff className="!size-5" />}
             </Button>
-          </div>
         </div>
         <div className="flex gap-2 overflow-x-auto pb-1">
           {(['all', ...STATUS_ORDER] as const).map((s) => (
