@@ -12,6 +12,12 @@ Legacy display defaults are not recorded evidence. Resolving a misplaced report 
 
 **How to apply:** Preserve old records, collect reliable structured events prospectively, and label unavailable metrics and unverified locations rather than guessing.
 
+An administrative reset may set a bag's recorded status to Racked in its assigned slot, but it must not make an older physical-slot confirmation look current.
+
+**Why:** A reset deliberately changes current workflow state while preserving historical activity and location evidence.
+
+**How to apply:** Treat reset events as a boundary for current map verification and status-based alerts; retain the earlier events for historical reporting.
+
 External AI is optional and must never receive member records, names, member numbers, PINs, credentials or confidential operational notes. The assistant remains read-only; deterministic backend facts and fallbacks must work without a provider.
 
 **Why:** The user's upgrade brief prohibits exposing private information externally or allowing AI to alter bag operations.

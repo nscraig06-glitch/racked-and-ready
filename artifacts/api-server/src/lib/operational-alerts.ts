@@ -65,8 +65,12 @@ export function evaluateAlerts(state: State, clock = new Date()): Alert[] {
       r.bagId, r.reportedAt, "Review report", `/reports?report=${encodeURIComponent(r.id)}&bagId=${encodeURIComponent(r.bagId)}`);
   }
   const latestRack = new Map<string, NonNullable<State["evidence"]>["events"][number]>();
+  const latestReset = new Map<string, string>();
+  for (const e of state.evidence?.events ?? []) if (e.kind === "reset" &&
+    e.at > (latestReset.get(e.bagId) || "")) latestReset.set(e.bagId, e.at);
   for (const e of state.evidence?.events ?? []) if (e.to === "racked" && e.kind === "status") latestRack.set(e.bagId, e);
   for (const [bagId, e] of latestRack) {
+    if ((latestReset.get(bagId) || "") > e.at) continue;
     if (e.date !== date || !["override", "unverified"].includes(e.cleaning)) continue;
     if ((state.evidence?.events ?? []).some(n => n.bagId === bagId && n.at > e.at && n.to === "cleaned" && n.kind === "status")) continue;
     add(`evidence:${e.id}`, "cleaning_evidence", "informational",

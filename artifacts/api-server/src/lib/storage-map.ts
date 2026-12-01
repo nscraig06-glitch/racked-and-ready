@@ -47,7 +47,7 @@ export function mapSlots(state: State, clock = new Date()): Slot[] {
     const history = bag ? evidence.filter(e => e.bagId === bag.id) : [];
     const confirmed = history.filter(e => e.actualSlot && ["status", "location"].includes(e.kind) && e.to === "racked").at(-1);
     const after = confirmed && history.slice(history.indexOf(confirmed) + 1).some(e =>
-      ["status", "correction", "absence"].includes(e.kind) && e.to !== "to_pull");
+      e.kind === "reset" || ["status", "correction", "absence"].includes(e.kind) && e.to !== "to_pull");
     const away = bag && isTakenHome(bag);
     const outOfSlot = ["pulled", "staged", "on_course", "returned", "cleaned"].includes(recordedStatus);
     const contradicted = confirmed && state.reports.some(r => r.type === "misplaced" &&

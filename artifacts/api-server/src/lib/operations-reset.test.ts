@@ -2,6 +2,8 @@ import { strict as a } from "node:assert";
 import { demoState } from "./operation-seed";
 import { admin } from "./operation-store";
 import { previewOperationalReset, resetOperations } from "./operations-reset";
+import { mapSlots } from "./storage-map";
+import { commit } from "./tee-import";
 import type { Context, Task } from "./operation-types";
 
 const state = demoState();
@@ -11,6 +13,7 @@ state.imports = [
   { ...structuredClone(originalImports), id: "d1-v2", date: "2026-12-01", version: 2 },
   { ...structuredClone(originalImports), id: "d2-v1", date: "2026-12-02", version: 1 },
 ];
+state.imports[0]!.rows = [{ ...originalImports.rows[0]!, bagId: state.bags[1]!.id }];
 const template = state.tasks[0]!;
 const makeTask = (id: string, bagIndex: number, date: string, source: Task["source"]): Task => ({
   ...template, id, bagId: state.bags[bagIndex]!.id, name: state.bags[bagIndex]!.name,
@@ -22,18 +25,17 @@ state.tasks = [
   makeTask("range-d2", 2, "2026-12-02", "range_only"),
   makeTask("tee-d3", 3, "2026-12-03", "tee_sheet"),
 ];
-state.reports[0]!.date = "2026-12-01";
-state.reports[0]!.resolved = false;
+state.reports = [{ ...state.reports[0]!, date: "2026-12-01", resolved: false }];
 const options = { range: "all" as const, markBagsRacked: true, clearRequests: true, closeReports: true };
 const counts = previewOperationalReset(state, options);
 a.equal(counts.versionCount, 3);
 a.equal(counts.dateCount, 2);
 a.equal(counts.taskCount, 4);
-a.equal(counts.requestCount, 2);
+a.equal(counts.requestCount, 1);
 a.equal(counts.activeBagCount, state.bags.filter(b => b.active).length);
 a.equal(counts.reportCount, 1);
-a.match(counts.summary, /Delete 3 tee sheet versions across 2 dates/);
-a.match(counts.summary, /clear 4 bag tasks including 2 on-demand requests/);
+a.match(counts.summary, /All dates: delete 3 tee sheet versions across 2 dates/);
+a.match(counts.summary, /clear 4 bag tasks including 1 on-demand request/);
 
 const registryBefore = JSON.stringify(state.bags.map(({ id, name, slot, description, memberNumber, active, stagingPreference }) =>
   ({ id, name, slot, description, memberNumber, active, stagingPreference })));
@@ -61,6 +63,22 @@ a.equal(JSON.stringify(state.nameAliases), aliasesBefore);
 a.equal(state.activity.length, historyBefore + 1, "only one reset activity entry is appended");
 a.match(state.activity.at(-1)!.action, /^Reset by /);
 a.equal(state.activity.at(-1)!.user, ctx.actor!.name);
+a.ok((state.evidence?.events.length ?? 0) > 0, "pre-reset bag-event history remains available");
+a.equal(state.evidence?.events.filter(e => e.kind === "reset").length, state.bags.filter(b => b.active).length);
+
+const registryCount = state.bags.length, registrySlots = state.bags.map(b => b.slot);
+const importDate = "2026-12-01";
+const firstImport = commit(ctx, { date: importDate, source: "csv", rows: [
+  { playerName: state.bags[0]!.name, teeTime: "07:10", bagId: state.bags[0]!.id },
+] });
+const secondImport = commit(ctx, { date: importDate, source: "csv", rows: [
+  { playerName: state.bags[0]!.name, teeTime: "07:20", bagId: state.bags[0]!.id },
+] });
+a.equal(firstImport.version, 1, "cleared dates import as a fresh first version");
+a.equal(secondImport.version, 2);
+a.equal(secondImport.moved.length, 1, "the next import still computes its correct change summary");
+a.equal(state.bags.length, registryCount);
+a.deepEqual(state.bags.map(b => b.slot), registrySlots);
 
 const unauthorized = { ...ctx, demo: false, clerkId: "signed-in", actor: { ...ctx.actor!, role: "staff" as const } };
 a.throws(() => admin(unauthorized), /Admin access required/);
@@ -78,4 +96,21 @@ const scopedPreview = previewOperationalReset(scoped, {
 a.equal(scopedPreview.versionCount, 1, "before excludes the selected calendar date");
 a.equal(scopedPreview.activeBagCount, 0);
 a.equal(scopedPreview.requestCount, 0);
+
+const mapState = demoState();
+const mapBag = mapState.bags[0]!;
+mapState.reports = mapState.reports.filter(r => r.bagId !== mapBag.id);
+mapBag.currentStatus = "racked"; mapBag.currentLocation = mapBag.slot; mapBag.takenHome = false;
+mapState.evidence!.events.push({
+  id: "old-rack-confirmation", namespace: "map-reset-test", kind: "status",
+  at: "2020-01-01T00:00:00.000Z", date: "2020-01-01", staffId: "admin",
+  bagId: mapBag.id, taskId: "old-rack-task", from: "cleaned", to: "racked",
+  slot: mapBag.slot, actualSlot: mapBag.slot, sourceId: "old-rack-task", cycleId: "old-rack-task:0",
+  cleaning: "cleaned", overrideReason: "",
+});
+const mapCtx = { ...ctx, state: mapState, actor: mapState.staff[0] } as Context;
+a.equal(mapSlots(mapState).find(s => s.bagId === mapBag.id)?.verification, "confirmed");
+resetOperations(mapCtx, { ...options, closeReports: false, confirmation: "RESET" });
+a.equal(mapSlots(mapState).find(s => s.bagId === mapBag.id)?.verification, "unverified",
+  "the reset boundary prevents an old slot confirmation from appearing current");
 console.log("Operational reset tests passed: exact previews, typed confirmation, date scoping, admin-only guard and preserved registry/staff/settings/match memory/history.");

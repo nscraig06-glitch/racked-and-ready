@@ -30,8 +30,13 @@ export function previousUnfinishedTasks(state: State, task: Task): Task[] {
 
 export function currentBag(state: State, bag: Bag): Bag {
   const latest = state.tasks.filter(t => t.bagId === bag.id && t.status !== "to_pull")
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
-  const status = bag.takenHome ? "taken_home" : bag.currentStatus || latest?.status || "racked";
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || b.date.localeCompare(a.date))[0];
+  const lastReset = state.evidence?.events.filter(e => e.bagId === bag.id && e.kind === "reset")
+    .map(e => e.at).sort().at(-1);
+  const taskIsNewerThanReset = !!latest && (!lastReset || latest.updatedAt > lastReset);
+  const absent = isTakenHome(bag);
+  const status = absent ? "taken_home" :
+    taskIsNewerThanReset ? latest.status : bag.currentStatus || latest?.status || "racked";
   return { ...bag, stagingPreference: bag.stagingPreference || "On Rack", takenHome: bag.takenHome ?? status === "taken_home",
     currentStatus: status, currentLocation: status === "taken_home" ? "With member" :
       bag.currentLocation || (status === "racked" ? bag.slot : latest?.location || bag.slot) };

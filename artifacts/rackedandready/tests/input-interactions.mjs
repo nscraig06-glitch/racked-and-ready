@@ -131,7 +131,8 @@ try {
   };
   const navigate = async (path, selector) => {
     await send('Page.navigate', { url: `${baseUrl}${path}` });
-    await waitFor(`location.pathname===${JSON.stringify(path)}&&(${visible(selector)})`, `${path} ${selector}`);
+    const expectedPath = new URL(path, baseUrl).pathname;
+    await waitFor(`location.pathname===${JSON.stringify(expectedPath)}&&(${visible(selector)})`, `${path} ${selector}`);
   };
   const chooseOption = async (label) => {
     const point = await evaluate(`(()=>{const e=[...document.querySelectorAll('[role="option"]')].find(x=>x.innerText.trim()===${JSON.stringify(label)});if(!e)return null;e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2}})()`);
@@ -151,6 +152,77 @@ try {
   await send('Network.enable');
   await delay(1500);
 
+  await waitFor(visible('[data-testid="button-preview-reset"]'), 'admin reset section');
+  await click('[data-testid="button-preview-reset"]');
+  await waitFor(visible('[data-testid="panel-reset-preview"]'), 'reset preview summary');
+  const resetSummary = await evaluate(`document.querySelector('[data-testid="panel-reset-preview"]').innerText`);
+  assert.match(resetSummary, /All dates: delete/);
+  assert.ok(await evaluate(`document.querySelector('[data-testid="button-confirm-reset"]').disabled`), 'reset confirmation starts disabled');
+  await typeInto('[data-testid="input-reset-confirmation"]', 'RESET');
+  assert.ok(await evaluate(`!document.querySelector('[data-testid="button-confirm-reset"]').disabled`), 'typing RESET enables confirmation');
+  console.log('PASS admin reset preview, exact summary, and typed confirmation gate without running reset');
+
+  const api = async (path, method = 'GET', body) => evaluate(
+    `fetch(${JSON.stringify(`/api${path}`)},{method:${JSON.stringify(method)},credentials:'include',headers:${JSON.stringify(body ? { 'Content-Type': 'application/json' } : {})}${body ? `,body:${JSON.stringify(JSON.stringify(body))}` : ''}}).then(async r=>({status:r.status,body:await r.json()}))`,
+  );
+  const requestOk = async (path, method, body) => {
+    const result = await api(path, method, body);
+    assert.equal(result.status, 200, `${method} ${path}: ${JSON.stringify(result.body)}`);
+    return result.body;
+  };
+  const bags = (await requestOk('/bags')).filter((bag) => bag.active && !bag.takenHome).slice(0, 3);
+  assert.equal(bags.length, 3, 'demo has three active bags for cross-day coverage');
+  const [pulledBag, returnedBag, otherBag] = bags;
+  const firstDay = '2031-12-01', secondDay = '2031-12-02', thirdDay = '2031-12-03';
+  await requestOk('/imports', 'POST', { date: firstDay, source: 'csv', rows: [
+    { playerName: pulledBag.name, teeTime: '07:10', bagId: pulledBag.id },
+    { playerName: returnedBag.name, teeTime: '07:20', bagId: returnedBag.id },
+  ] });
+  let firstBoard = await requestOk(`/board?date=${firstDay}`);
+  const oldPulled = firstBoard.tasks.find((task) => task.bagId === pulledBag.id);
+  const oldReturned = firstBoard.tasks.find((task) => task.bagId === returnedBag.id);
+  await requestOk('/tasks/status', 'POST', { taskIds: [oldPulled.id], status: 'pulled' });
+  for (const status of ['pulled', 'staged', 'on_course', 'returned']) {
+    await requestOk('/tasks/status', 'POST', { taskIds: [oldReturned.id], status, location: 'Cart' });
+  }
+  await requestOk('/imports', 'POST', { date: secondDay, source: 'csv', rows: [
+    { playerName: otherBag.name, teeTime: '07:30', bagId: otherBag.id },
+  ] });
+  await requestOk('/imports', 'POST', { date: thirdDay, source: 'csv', rows: [
+    { playerName: pulledBag.name, teeTime: '07:10', bagId: pulledBag.id },
+    { playerName: returnedBag.name, teeTime: '07:20', bagId: returnedBag.id },
+  ] });
+  await navigate(`/pull-list?date=${thirdDay}`, '[data-testid="input-search"]');
+  let thirdBoard = await requestOk(`/board?date=${thirdDay}`);
+  const todayPulled = thirdBoard.tasks.find((task) => task.bagId === pulledBag.id);
+  const todayReturned = thirdBoard.tasks.find((task) => task.bagId === returnedBag.id);
+  assert.equal(todayPulled.status, 'to_pull');
+  assert.equal(todayReturned.status, 'to_pull');
+  assert.equal(todayPulled.previousStatus, 'pulled');
+  assert.equal(todayReturned.previousStatus, 'returned');
+  await waitFor(visible(`[data-testid="warning-previous-task-${todayPulled.id}"]`), 'earlier Pulled warning');
+  await waitFor(visible(`[data-testid="warning-previous-task-${todayReturned.id}"]`), 'earlier Returned warning');
+  assert.match(await evaluate(`document.querySelector('[data-testid="warning-previous-task-${todayPulled.id}"]').innerText`), /Still marked Pulled from 2031-12-01/);
+  assert.match(await evaluate(`document.querySelector('[data-testid="warning-previous-task-${todayReturned.id}"]').innerText`), /Still marked Returned from 2031-12-01/);
+  await click(`[data-testid="button-confirm-previous-racked-${todayReturned.id}"]`);
+  await waitFor(`fetch('/api/board?date=${thirdDay}').then(r=>r.json()).then(b=>!b.tasks.find(t=>t.id===${JSON.stringify(todayReturned.id)})?.previousDate)`, 'earlier Returned task confirmation');
+  await click(`[data-testid="button-advance-${todayPulled.id}"]`);
+  for (let i = 0; i < 40; i++) {
+    thirdBoard = await requestOk(`/board?date=${thirdDay}`);
+    if (thirdBoard.tasks.find((task) => task.id === todayPulled.id)?.status === 'pulled') break;
+    await delay(100);
+  }
+  assert.equal(thirdBoard.tasks.find((task) => task.id === todayPulled.id)?.status, 'pulled');
+  firstBoard = await requestOk(`/board?date=${firstDay}`);
+  assert.equal(firstBoard.tasks.find((task) => task.id === oldPulled.id)?.status, 'racked');
+  assert.equal(firstBoard.tasks.find((task) => task.id === oldReturned.id)?.status, 'racked');
+  const activity = await requestOk('/activity');
+  assert.ok(activity.some((event) => event.action === 'Earlier task confirmed racked' && event.bagId === returnedBag.id));
+  assert.ok(activity.some((event) => event.action === 'Earlier task closed' && event.bagId === pulledBag.id && event.details.includes("Closed by next day's pull")));
+  console.log('PASS multi-day imports, prior-day warnings, one-tap rack confirmation, next-day pull, and audit entries');
+
+  await evaluate(`sessionStorage.removeItem('rr-date')`);
+  await navigate('/settings', '[data-testid="input-club-name"]');
   const clubName = JSON.parse(await typeInto('[data-testid="input-club-name"]', 'Regression Club'));
   assert.equal(clubName.value, 'Regression Club');
   const cleaningStandard = JSON.parse(await typeInto('[data-testid="input-cleaning-standard"]', 'Use a clean towel'));

@@ -3,7 +3,7 @@ import type { Context, State, Task } from "./operation-types";
 import { isTakenHome } from "./bag-workflow";
 
 export type EvidenceEvent = {
-  id: string; namespace: string; kind: "status" | "correction" | "location" | "absence" | "import" | "report";
+  id: string; namespace: string; kind: "status" | "correction" | "location" | "absence" | "import" | "report" | "reset";
   at: string; date: string; staffId: string; bagId: string; taskId: string;
   from: string; to: string; slot: string; actualSlot: string;
   sourceId: string; cycleId: string;

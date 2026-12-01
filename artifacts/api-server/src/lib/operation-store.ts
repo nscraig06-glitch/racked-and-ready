@@ -167,7 +167,8 @@ export async function withContext<T>(req: Request, res: Response,
       if (before && req.path !== "/demo/reset") {
         // Only the validated status route may supply transition/override metadata.
         // Extra fields on imports, requests or AI calls must never reclassify history.
-        captureEvidence(ctx, before, req.path === "/tasks/status" ? ChangeTaskStatusBody.parse(req.body) : {});
+        const statusInput = req.path === "/tasks/status" ? ChangeTaskStatusBody.parse(req.body) : undefined;
+        captureEvidence(ctx, before, statusInput && !statusInput.closePreviousTasks ? statusInput : {});
         reconcileAlerts(ctx.state, before);
       }
     } catch (error) {

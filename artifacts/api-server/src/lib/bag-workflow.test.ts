@@ -24,7 +24,15 @@ task.oldTeeTime = "13:00"; assert.equal(recentChange(task, clock), true);
 const bag = state.bags[0];
 task.status = "staged"; task.location = "Cart"; task.date = "2020-01-01"; task.updatedAt = "2030-01-01T00:00:00Z";
 assert.equal(currentBag(state, bag).currentStatus, "staged");
+bag.currentStatus = "pulled";
+assert.equal(currentBag(state, bag).currentStatus, "staged", "the newest task is authoritative over a stale bag snapshot");
 bag.takenHome = true; assert.equal(currentBag(state, bag).currentLocation, "With member");
+bag.takenHome = false; bag.currentStatus = "racked";
+state.evidence!.events.push({ id: "test-reset-boundary", namespace: "test", kind: "reset",
+  at: "2040-01-01T00:00:00Z", date: "2040-01-01", staffId: "", bagId: bag.id, taskId: "",
+  from: "staged", to: "racked", slot: bag.slot, actualSlot: "", sourceId: "test-reset-boundary",
+  cycleId: "", cleaning: "", overrideReason: "" });
+assert.equal(currentBag(state, bag).currentStatus, "racked", "the reset boundary supersedes retained older task states");
 const ctx = { state, demo: true, clerkId: "", actor: state.staff[0], session: {
   namespace: "test", userId: "", kiosk: false, selectedStaffId: state.staff[0].id, selectedAt: Date.now(), expiresAt: Date.now() + 999999,
 } } as Context;
@@ -83,6 +91,7 @@ function correctionFixture(status: "staged" | "on_course" | "returned") {
   const state = demoState();
   state.pinEveryAction = false;
   const task = state.tasks[0], bag = state.bags.find(b => b.id === task.bagId)!;
+  state.tasks = [task];
   task.status = status; task.cancelled = false; task.alternateLocation = true;
   task.updatedAt = "2000-01-01T00:00:00Z";
   task.location = status === "staged" ? "Starter hut" : status === "on_course" ? "On course" : "Return area";
@@ -125,7 +134,10 @@ for (const { from, to, location } of corrections) {
     if (guard === "cancelled") f.task.cancelled = true;
     if (guard === "takenHome") f.bag.takenHome = true;
     if (guard === "inactive") f.bag.active = false;
-    if (guard === "stale") f.bag.currentStatus = "cleaned";
+    if (guard === "stale") {
+      f.bag.currentStatus = "cleaned";
+      f.ctx.state.tasks.push({ ...f.task, id: "newer-stale-task", status: "cleaned", updatedAt: "2099-01-01T00:00:00Z" });
+    }
     if (guard === "absentTask") f.task.status = "taken_home";
     const before = JSON.stringify(f.ctx.state);
     assert.throws(() => changeStatus(f.ctx, { taskIds: [f.task.id], status: to, correctionFrom: from, location }));
@@ -185,6 +197,7 @@ console.log("Workflow regressions passed: time boundaries, cross-day whereabouts
   assert.equal(old.location, bag.slot);
   assert.ok(state.activity.some(e => e.action === "Earlier task closed" && e.details.includes("Closed by next day's pull") && e.user === ctx.actor!.name));
   assert.equal(bag.currentStatus, "pulled");
+  assert.equal(currentBag(state, bag).currentStatus, "pulled");
 }
 
 // One-tap rack confirmation closes the earlier cycle in its assigned slot.
@@ -205,6 +218,7 @@ console.log("Workflow regressions passed: time boundaries, cross-day whereabouts
   assert.equal(old.location, bag.slot);
   assert.equal(todayTask.status, "to_pull");
   assert.equal(bag.currentStatus, "racked");
+  assert.equal(currentBag(state, bag).currentStatus, "racked");
   assert.ok(state.activity.some(e => e.action === "Earlier task confirmed racked" && e.device === "phone" && e.user === ctx.actor!.name));
 }
 
@@ -227,4 +241,35 @@ console.log("Workflow regressions passed: time boundaries, cross-day whereabouts
   assert.equal(todayTask.status, "pulled");
   assert.equal(old.status, "racked");
   assert.equal(bag.takenHome, false);
+}
+
+// Members with old Pulled and Returned work from different days both appear on a third date.
+{
+  const state = demoState();
+  const firstBag = state.bags[4]!, secondBag = state.bags[5]!;
+  const firstOld = state.tasks[4]!, secondOld = state.tasks[5]!;
+  firstOld.date = "2026-12-01"; firstOld.status = "pulled"; firstOld.cancelled = false;
+  secondOld.date = "2026-12-02"; secondOld.status = "returned"; secondOld.cancelled = false;
+  firstBag.currentStatus = "pulled"; secondBag.currentStatus = "returned";
+  const ctx = { state, demo: true, clerkId: "", actor: state.staff[0], session: {
+    namespace: "multi-day-pull-test", userId: "", kiosk: false, selectedStaffId: state.staff[0]!.id,
+    selectedAt: Date.now(), expiresAt: Date.now() + 999999,
+  } } as Context;
+  const date = "2026-12-03";
+  commit(ctx, { date, source: "csv", rows: [
+    { playerName: firstBag.name, teeTime: "07:10", bagId: firstBag.id },
+    { playerName: secondBag.name, teeTime: "07:20", bagId: secondBag.id },
+  ] });
+  const board = boardFor(ctx, { date });
+  const firstTask = state.tasks.find(t => t.date === date && t.bagId === firstBag.id)!;
+  const secondTask = state.tasks.find(t => t.date === date && t.bagId === secondBag.id)!;
+  assert.deepEqual(board.tasks.filter(t => t.id === firstTask.id || t.id === secondTask.id)
+    .map(t => [t.status, t.previousStatus, t.previousDate]), [
+    ["to_pull", "pulled", "2026-12-01"], ["to_pull", "returned", "2026-12-02"],
+  ]);
+  changeStatus(ctx, { taskIds: [firstTask.id], status: "pulled" });
+  changeStatus(ctx, { taskIds: [secondTask.id], status: "racked", closePreviousTasks: true });
+  assert.equal(firstOld.status, "racked");
+  assert.equal(secondOld.status, "racked");
+  assert.ok(state.activity.filter(e => ["Earlier task closed", "Earlier task confirmed racked"].includes(e.action)).length >= 2);
 }
