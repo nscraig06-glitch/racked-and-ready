@@ -22,4 +22,5 @@ export interface StatusInput {
   usePreferences?: boolean;
   pin?: string;
   device?: StatusInputDevice;
+  closePreviousTasks?: boolean;
 }

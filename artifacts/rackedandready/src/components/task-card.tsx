@@ -130,6 +130,26 @@ export function TaskCard({
           {cancelledPulled && <span className="font-semibold text-accent">Already pulled. Bring it back to the room.</span>}
           {task.updatedBy && <span>{task.updatedBy} &middot; {fmtStamp(task.updatedAt)}</span>}
         </div>
+        {task.previousStatus && task.previousDate && (
+          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-400/10 px-2.5 py-2 text-sm font-semibold text-amber-950 dark:text-amber-200" data-testid={`warning-previous-task-${task.id}`}>
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>
+              {task.previousStatus === 'taken_home'
+                ? `Taken home on ${task.previousDate}. Check it's back before pulling`
+                : `Still marked ${STATUS_META[task.previousStatus].label} from ${task.previousDate}`}
+            </span>
+            {task.previousStatus !== 'taken_home' && task.status === 'to_pull' && !cancelled && (
+              <Button
+                variant="outline"
+                size="sm"
+                className="min-h-9 border-amber-600/50 bg-background text-amber-950 hover:bg-amber-100 dark:text-amber-200"
+                disabled={ops.pending}
+                onClick={() => ops.confirmPreviousRacked([task])}
+                data-testid={`button-confirm-previous-racked-${task.id}`}
+              >It's racked</Button>
+            )}
+          </div>
+        )}
       </div>
       <div className="flex w-full items-center gap-2 md:w-auto">
         <StatusPill status={task.status} className="hidden lg:inline-flex" />

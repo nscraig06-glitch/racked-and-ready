@@ -627,6 +627,34 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Success" }
+  /admin/reset-preview:
+    post:
+      operationId: previewOperationalReset
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OperationalResetInput" }
+      responses:
+        "200":
+          description: Exact records affected by the selected reset options
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OperationalResetPreview" }
+  /admin/reset:
+    post:
+      operationId: resetOperations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/OperationalResetConfirmation" }
+      responses:
+        "200":
+          description: Selected tee sheets and bag statuses reset
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Success" }
 components:
   schemas:
     OverviewStats:
@@ -1148,6 +1176,8 @@ components:
         flags: { type: array, items: { type: string } }
         updatedAt: { type: string }
         updatedBy: { type: string }
+        previousStatus: { $ref: "#/components/schemas/BagStatus" }
+        previousDate: { type: string }
     BoardGuest:
       type: object
       required: [id, name, date, teeTime]
@@ -1197,6 +1227,34 @@ components:
         usePreferences: { type: boolean }
         pin: { type: string }
         device: { type: string, enum: [kiosk, phone, desktop] }
+        closePreviousTasks: { type: boolean }
+    OperationalResetInput:
+      type: object
+      required: [range, markBagsRacked, clearRequests, closeReports]
+      properties:
+        range: { type: string, enum: [all, before, single] }
+        date: { type: string }
+        markBagsRacked: { type: boolean }
+        clearRequests: { type: boolean }
+        closeReports: { type: boolean }
+    OperationalResetConfirmation:
+      allOf:
+        - $ref: "#/components/schemas/OperationalResetInput"
+        - type: object
+          required: [confirmation]
+          properties:
+            confirmation: { type: string }
+    OperationalResetPreview:
+      type: object
+      required: [versionCount, dateCount, taskCount, requestCount, activeBagCount, reportCount, summary]
+      properties:
+        versionCount: { type: integer }
+        dateCount: { type: integer }
+        taskCount: { type: integer }
+        requestCount: { type: integer }
+        activeBagCount: { type: integer }
+        reportCount: { type: integer }
+        summary: { type: string }
     RequestInput:
       type: object
       required: [bagId, date, location]

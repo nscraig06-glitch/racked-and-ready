@@ -160,3 +160,71 @@ for (const options of [
 console.log("Correction routes passed: all three reversals, location selection, audit attribution, forward progression and safety guards.");
 console.log("Route checks passed: unselected and idle kiosk reads, attribution expiry, location correction, mixed staging and pull-first guard.");
 console.log("Workflow regressions passed: time boundaries, cross-day whereabouts, cancellation/history preservation, absence and staff guard.");
+
+// Older operational tasks remain visible as warnings but never block a new day's pull.
+{
+  const state = demoState();
+  const bag = state.bags[0]!, old = state.tasks[0]!;
+  old.date = "2026-11-30"; old.status = "returned"; old.cancelled = false; old.location = "Return area";
+  bag.currentStatus = "returned"; bag.currentLocation = "Return area"; bag.takenHome = false;
+  const ctx = { state, demo: true, clerkId: "", actor: state.staff[0], session: {
+    namespace: "stale-task-test", userId: "", kiosk: false, selectedStaffId: state.staff[0]!.id,
+    selectedAt: Date.now(), expiresAt: Date.now() + 999999,
+  } } as Context;
+  const date = "2026-12-01";
+  commit(ctx, { date, source: "csv", rows: [{ playerName: bag.name, teeTime: "08:10", bagId: bag.id }] });
+  const todayTask = state.tasks.find(t => t.date === date && t.bagId === bag.id)!;
+  const board = boardFor(ctx, { date });
+  const displayed = board.tasks.find(t => t.id === todayTask.id)!;
+  assert.equal(displayed.status, "to_pull");
+  assert.equal(displayed.previousStatus, "returned");
+  assert.equal(displayed.previousDate, "2026-11-30");
+  changeStatus(ctx, { taskIds: [todayTask.id], status: "pulled" });
+  assert.equal(todayTask.status, "pulled");
+  assert.equal(old.status, "racked");
+  assert.equal(old.location, bag.slot);
+  assert.ok(state.activity.some(e => e.action === "Earlier task closed" && e.details.includes("Closed by next day's pull") && e.user === ctx.actor!.name));
+  assert.equal(bag.currentStatus, "pulled");
+}
+
+// One-tap rack confirmation closes the earlier cycle in its assigned slot.
+{
+  const state = demoState();
+  const bag = state.bags[1]!, old = state.tasks[1]!;
+  old.date = "2026-11-30"; old.status = "staged"; old.cancelled = false;
+  bag.currentStatus = "staged"; bag.currentLocation = "Cart";
+  const ctx = { state, demo: true, clerkId: "", actor: state.staff[0], session: {
+    namespace: "rack-confirm-test", userId: "", kiosk: false, selectedStaffId: state.staff[0]!.id,
+    selectedAt: Date.now(), expiresAt: Date.now() + 999999,
+  } } as Context;
+  const date = "2026-12-01";
+  commit(ctx, { date, source: "csv", rows: [{ playerName: bag.name, teeTime: "08:20", bagId: bag.id }] });
+  const todayTask = state.tasks.find(t => t.date === date && t.bagId === bag.id)!;
+  changeStatus(ctx, { taskIds: [todayTask.id], status: "racked", closePreviousTasks: true, device: "phone" });
+  assert.equal(old.status, "racked");
+  assert.equal(old.location, bag.slot);
+  assert.equal(todayTask.status, "to_pull");
+  assert.equal(bag.currentStatus, "racked");
+  assert.ok(state.activity.some(e => e.action === "Earlier task confirmed racked" && e.device === "phone" && e.user === ctx.actor!.name));
+}
+
+// Taken-home history is warned about but still permits a new-day pull after confirmation.
+{
+  const state = demoState();
+  const bag = state.bags[2]!, old = state.tasks[2]!;
+  old.date = "2026-11-30"; old.status = "taken_home"; old.cancelled = true;
+  bag.currentStatus = "taken_home"; bag.currentLocation = "With member"; bag.takenHome = true;
+  const ctx = { state, demo: true, clerkId: "", actor: state.staff[0], session: {
+    namespace: "taken-home-new-day-test", userId: "", kiosk: false, selectedStaffId: state.staff[0]!.id,
+    selectedAt: Date.now(), expiresAt: Date.now() + 999999,
+  } } as Context;
+  const date = "2026-12-01";
+  commit(ctx, { date, source: "csv", rows: [{ playerName: bag.name, teeTime: "08:30", bagId: bag.id }] });
+  const todayTask = state.tasks.find(t => t.date === date && t.bagId === bag.id)!;
+  const displayed = boardFor(ctx, { date }).tasks.find(t => t.id === todayTask.id)!;
+  assert.equal(displayed.previousStatus, "taken_home");
+  changeStatus(ctx, { taskIds: [todayTask.id], status: "pulled" });
+  assert.equal(todayTask.status, "pulled");
+  assert.equal(old.status, "racked");
+  assert.equal(bag.takenHome, false);
+}

@@ -6,7 +6,7 @@ import type { z } from "zod";
 import { now, today, uid } from "../lib/operation-seed";
 import { parseTime, taskForBag, validDate } from "../lib/tee-import";
 import type { Context, Report } from "../lib/operation-types";
-import { currentBag, isTakenHome, recentChange, stagingLocations } from "../lib/bag-workflow";
+import { currentBag, isTakenHome, previousUnfinishedTask, previousUnfinishedTasks, recentChange, stagingLocations } from "../lib/bag-workflow";
 
 const router = Router();
 export function makeReport(ctx: Context, input: {
@@ -29,10 +29,18 @@ export function boardFor(ctx: Context, query: unknown) {
   const { date = today() } = V.GetBoardQueryParams.parse(query);
   validDate(date);
   readAccess(ctx);
-  const tasks = ctx.state.tasks.filter(t => t.date === date && t.status !== "taken_home" && !ctx.state.bags.some(b => b.id === t.bagId && isTakenHome(b))).map(task => {
+  const tasks = ctx.state.tasks.filter(t => {
+    if (t.date !== date || t.status === "taken_home") return false;
+    const bag = ctx.state.bags.find(b => b.id === t.bagId);
+    if (!bag?.active) return false;
+    const previous = previousUnfinishedTask(ctx.state, t);
+    return !isTakenHome(bag) || t.status === "to_pull" && previous?.status === "taken_home";
+  }).map(task => {
     const bag = ctx.state.bags.find(b => b.id === task.bagId);
+    const previous = previousUnfinishedTask(ctx.state, task);
     return bag ? { ...task, name: bag.name, slot: bag.slot, description: bag.description,
-      stagingPreference: bag.stagingPreference || "On Rack", recentChange: recentChange(task) } : task;
+      stagingPreference: bag.stagingPreference || "On Rack", recentChange: recentChange(task),
+      ...(previous ? { previousStatus: previous.status, previousDate: previous.date } : {}) } : task;
   }).sort((a, b) => {
     const aRequest = a.source === "request" && a.status === "to_pull";
     const bRequest = b.source === "request" && b.status === "to_pull";
@@ -102,11 +110,35 @@ export function changeStatus(ctx: Context, input: z.infer<typeof V.ChangeTaskSta
     assert(task, "Bag task not found.", 404);
     return task;
   });
+  if (input.closePreviousTasks) {
+    assert(input.status === "racked" && !input.correctionFrom, "Only previous tasks can be confirmed as racked.");
+    if (tasks.length > 1) supervisor(ctx);
+    const staff = actor(ctx);
+    const pending = tasks.map(task => {
+      const bag = ctx.state.bags.find(b => b.id === task.bagId);
+      assert(task.status === "to_pull" && !task.cancelled && bag?.active, "Refresh the pull list before confirming previous tasks.");
+      const previous = previousUnfinishedTasks(ctx.state, task);
+      assert(previous.length, "This bag has no unfinished task from an earlier day.", 409);
+      return { task, bag, previous };
+    });
+    for (const { task, bag, previous } of pending) {
+      for (const old of previous) {
+        old.status = "racked"; old.location = bag.slot; old.flags = [];
+        old.updatedAt = now(); old.updatedBy = staff.name;
+        log(ctx, "Earlier task confirmed racked", `${bag.name} · ${old.date} · assigned slot ${bag.slot}`, bag.id, "racked", input.device);
+      }
+      bag.currentStatus = "racked"; bag.currentLocation = bag.slot; bag.takenHome = false;
+    }
+    return success(`${pending.length} bag${pending.length === 1 ? "" : "s"} confirmed racked in assigned slots.`);
+  }
   for (const task of tasks) {
     const bag = ctx.state.bags.find(b => b.id === task.bagId)!;
-    assert(bag.active && !isTakenHome(bag), "This bag is inactive or taken home. Check it in first.", 409);
+    const previous = input.status === "pulled" ? previousUnfinishedTask(ctx.state, task) : undefined;
+    assert(bag.active && (!isTakenHome(bag) || previous?.status === "taken_home"),
+      "This bag is inactive or taken home. Check it in first.", 409);
     const current = currentBag(ctx.state, bag);
-    assert(task.status !== "taken_home" && current.currentStatus !== "taken_home", "This bag was taken home. Check it in first.", 409);
+    assert(task.status !== "taken_home" && (current.currentStatus !== "taken_home" || !!previous),
+      "This bag was taken home. Check it in first.", 409);
     const backwardStep = task.status === "staged" && input.status === "pulled"
       || task.status === "on_course" && input.status === "staged"
       || task.status === "returned" && input.status === "on_course";
@@ -117,7 +149,9 @@ export function changeStatus(ctx: Context, input: z.infer<typeof V.ChangeTaskSta
       assert(backwardStep, "Only the previous operational step can be corrected.");
     }
     if (input.status === "pulled") {
-      assert(correction || task.status === "to_pull" && ["racked", "to_pull"].includes(current.currentStatus || ""), "This bag is already in use or awaiting cleaning.");
+      assert(correction || task.status === "to_pull" &&
+        (["racked", "to_pull"].includes(current.currentStatus || "") || !!previous),
+      "This bag is already in use or awaiting cleaning.");
     }
     assert(!task.cancelled || !["to_pull", "pulled", "staged", "on_course"].includes(input.status), "This tee time was cancelled.");
     if (input.status === "staged") {
@@ -141,6 +175,14 @@ export function changeStatus(ctx: Context, input: z.infer<typeof V.ChangeTaskSta
   for (const task of tasks) {
     const previousStatus = task.status;
     const correction = input.correctionFrom !== undefined;
+    const oldTasks = input.status === "pulled" ? previousUnfinishedTasks(ctx.state, task) : [];
+    const bag = ctx.state.bags.find(b => b.id === task.bagId)!;
+    for (const old of oldTasks) {
+      old.status = "racked"; old.location = bag.slot; old.flags = [];
+      old.updatedAt = now(); old.updatedBy = staff.name;
+      log(ctx, "Earlier task closed", `${bag.name} · ${old.date} · Closed by next day's pull · assigned slot ${bag.slot}`,
+        bag.id, "racked", input.device);
+    }
     if (input.status === "cleaned" && ["to_pull", "pulled", "staged"].includes(task.status)) {
       log(ctx, "Bag returned", `${task.name} · return recorded with cleaning`, task.bagId, "returned", input.device);
     }
@@ -149,7 +191,6 @@ export function changeStatus(ctx: Context, input: z.infer<typeof V.ChangeTaskSta
     task.updatedBy = staff.name;
     if (input.status !== "staged") task.alternateLocation = false;
     if (input.location !== undefined) task.location = input.location;
-    const bag = ctx.state.bags.find(b => b.id === task.bagId)!;
     if (input.status === "to_pull") task.location = bag.slot;
     if (input.status === "pulled") task.location = "Pulled · awaiting staging";
     if (input.status === "staged") {
@@ -169,6 +210,7 @@ export function changeStatus(ctx: Context, input: z.infer<typeof V.ChangeTaskSta
         other.status = "taken_home";
       }
     }
+    if (input.status === "pulled" && oldTasks.some(t => t.status === "racked")) bag.takenHome = false;
     if (input.status === "racked") task.flags = [];
     log(ctx, correction ? "Bag status corrected" : `Bag ${input.status.replace("_", " ")}`,
       `${task.name} · ${task.slot}${correction ? ` · ${previousStatus.replace("_", " ")} → ${input.status.replace("_", " ")}` : ""}${input.status === "staged" ? ` · staged ${task.alternateLocation ? "elsewhere: " : "at "}${task.location}` : ""}${input.actualSlot ? ` · placed in ${input.actualSlot}` : ""}${input.overrideReason ? ` · override: ${input.overrideReason}` : ""}`,

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useSearch } from 'wouter';
 import { useQueryClient } from '@tanstack/react-query';
-import { useSaveSettings, useSaveStaff, useManageShift, useHealthCheck, getHealthCheckQueryKey, type StaffInput, type Role } from '@workspace/api-client-react';
-import { Plus, Pencil, Tablet, ShieldCheck, Activity as Pulse } from 'lucide-react';
+import { useSaveSettings, useSaveStaff, useManageShift, useHealthCheck, getHealthCheckQueryKey, usePreviewOperationalReset, useResetOperations, type OperationalResetInput, type OperationalResetPreview, type StaffInput, type Role } from '@workspace/api-client-react';
+import { Plus, Pencil, Tablet, ShieldCheck, Activity as Pulse, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -30,11 +30,18 @@ export default function SettingsPage() {
   const [pinEvery, setPinEvery] = useState(false);
   const [code, setCode] = useState('');
   const [staffEdit, setStaffEdit] = useState<StaffInput | null>(null);
+  const [resetInput, setResetInput] = useState<OperationalResetInput>({
+    range: 'all', markBagsRacked: true, clearRequests: true, closeReports: false,
+  });
+  const [resetPreview, setResetPreview] = useState<OperationalResetPreview | null>(null);
+  const [resetConfirmation, setResetConfirmation] = useState('');
+  const resetPreviewMutation = usePreviewOperationalReset();
+  const resetMutation = useResetOperations();
   const section = new URLSearchParams(useSearch()).get('section');
   const loaded = !!ws.data;
-  // /settings?section=appearance|staff scrolls the matching section into view.
+  // /settings?section=appearance|staff|reset scrolls the matching section into view.
   useEffect(() => {
-    if (!loaded || (section !== 'appearance' && section !== 'staff')) return;
+    if (!loaded || (section !== 'appearance' && section !== 'staff' && section !== 'reset')) return;
     const t = setTimeout(() => document.getElementById(`settings-${section}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
     return () => clearTimeout(t);
   }, [section, loaded]);
@@ -110,6 +117,86 @@ export default function SettingsPage() {
           ))}
         </div>
       </section>
+
+      {canEdit && (
+        <section id="settings-reset" className="rise scroll-mt-20 space-y-4 rounded-2xl border-2 border-destructive/30 bg-card p-5">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="mt-1 h-6 w-6 shrink-0 text-destructive" />
+            <div>
+              <h2 className="font-display text-2xl font-bold">Reset tee sheets and bag statuses</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Remove selected tee sheet imports and their tasks. Activity history stays; the Bag Registry, staff, settings, saved mappings and remembered matches are not changed.</p>
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label>Which tee sheets?</Label>
+              <Select value={resetInput.range} onValueChange={(range) => { setResetInput({ ...resetInput, range: range as OperationalResetInput['range'] }); setResetPreview(null); setResetConfirmation(''); }}>
+                <SelectTrigger className="h-12 text-base" data-testid="select-reset-range"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All dates</SelectItem>
+                  <SelectItem value="before">Dates before…</SelectItem>
+                  <SelectItem value="single">A single date…</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {resetInput.range !== 'all' && (
+              <div className="space-y-1.5">
+                <Label>{resetInput.range === 'before' ? 'Clear dates before' : 'Clear this date'}</Label>
+                <Input type="date" className="h-12 text-base" value={resetInput.date ?? ''} onChange={(e) => { setResetInput({ ...resetInput, date: e.target.value }); setResetPreview(null); setResetConfirmation(''); }} data-testid="input-reset-date" />
+              </div>
+            )}
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="flex items-center gap-3 rounded-xl border p-3 font-semibold">
+              <Switch checked={resetInput.markBagsRacked} onCheckedChange={(checked) => { setResetInput({ ...resetInput, markBagsRacked: checked }); setResetPreview(null); setResetConfirmation(''); }} data-testid="switch-reset-racked" />
+              Mark every active bag Racked in its assigned slot
+            </label>
+            <label className="flex items-center gap-3 rounded-xl border p-3 font-semibold">
+              <Switch checked={resetInput.clearRequests} onCheckedChange={(checked) => { setResetInput({ ...resetInput, clearRequests: checked }); setResetPreview(null); setResetConfirmation(''); }} data-testid="switch-reset-requests" />
+              Also clear on-demand bag requests
+            </label>
+            <label className="flex items-center gap-3 rounded-xl border p-3 font-semibold sm:col-span-2">
+              <Switch checked={resetInput.closeReports} onCheckedChange={(checked) => { setResetInput({ ...resetInput, closeReports: checked }); setResetPreview(null); setResetConfirmation(''); }} data-testid="switch-reset-reports" />
+              Also close open misplaced bag reports and cleaning complaints
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              variant="outline"
+              disabled={resetPreviewMutation.isPending || (resetInput.range !== 'all' && !resetInput.date)}
+              onClick={() => resetPreviewMutation.mutate({ data: resetInput }, {
+                onSuccess: (result) => { setResetPreview(result); setResetConfirmation(''); },
+                onError: (e) => toast({ title: 'Could not preview reset', description: (e as Error).message, variant: 'destructive' }),
+              })}
+              data-testid="button-preview-reset"
+            >{resetPreviewMutation.isPending ? 'Counting…' : 'Preview reset'}</Button>
+            <InlineError error={resetPreviewMutation.error} />
+          </div>
+          {resetPreview && (
+            <div className="space-y-3 rounded-xl border-2 border-destructive/25 bg-destructive/[0.04] p-4" data-testid="panel-reset-preview">
+              <h3 className="font-display text-lg font-bold">This is what will change</h3>
+              <p className="text-sm leading-relaxed">{resetPreview.summary}</p>
+              <div className="max-w-sm space-y-1.5">
+                <Label>Type RESET to confirm</Label>
+                <Input value={resetConfirmation} onChange={(e) => setResetConfirmation(e.target.value)} autoComplete="off" className="h-12 font-mono text-lg" placeholder="RESET" data-testid="input-reset-confirmation" />
+              </div>
+              <InlineError error={resetMutation.error} />
+              <Button
+                variant="destructive"
+                disabled={resetConfirmation !== 'RESET' || resetMutation.isPending}
+                onClick={() => resetMutation.mutate({ data: { ...resetInput, confirmation: resetConfirmation } }, {
+                  onSuccess: (result) => {
+                    toast({ title: 'Reset complete', description: result.message });
+                    setResetPreview(null); setResetConfirmation('');
+                  },
+                  onSettled: () => invalidateAll(qc),
+                })}
+                data-testid="button-confirm-reset"
+              >{resetMutation.isPending ? 'Resetting…' : 'Reset tee sheets and bag statuses'}</Button>
+            </div>
+          )}
+        </section>
+      )}
 
       <div className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="text-health">
         <Pulse className={cn('h-4 w-4', health.data ? 'text-[hsl(172_50%_30%)]' : 'text-accent')} />

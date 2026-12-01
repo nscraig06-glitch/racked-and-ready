@@ -31,4 +31,6 @@ export interface BagTask {
   flags: string[];
   updatedAt: string;
   updatedBy: string;
+  previousStatus?: BagStatus;
+  previousDate?: string;
 }

@@ -15,7 +15,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:appearance": "esbuild src/lib/appearance.test.ts --bundle --platform=node --format=cjs --external:pg --external:@clerk/express --outfile=/tmp/rr-appearance-test.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-appearance-test.cjs",
     "test:workflows": "esbuild src/lib/bag-workflow.test.ts --bundle --platform=node --format=cjs --external:pg --external:@clerk/express --outfile=/tmp/rr-workflow-test.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-workflow-test.cjs",
-    "test:member-number-import": "esbuild src/lib/member-number-import.test.ts --bundle --platform=node --format=cjs --external:pg --external:@clerk/express --outfile=/tmp/rr-member-number-import-test.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-member-number-import-test.cjs"
+    "test:member-number-import": "esbuild src/lib/member-number-import.test.ts --bundle --platform=node --format=cjs --external:pg --external:@clerk/express --outfile=/tmp/rr-member-number-import-test.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-member-number-import-test.cjs",
+    "test:reset": "esbuild src/lib/operations-reset.test.ts --bundle --platform=node --format=cjs --external:pg --external:@clerk/express --outfile=/tmp/rr-reset-test.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-reset-test.cjs"
   },
   "dependencies": {
     "@clerk/express": "^2.1.87",

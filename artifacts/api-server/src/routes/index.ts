@@ -6,6 +6,7 @@ import platformRouter from "./platform";
 import intelligentOperationsRouter from "./intelligent-operations";
 import lostFoundRouter from "./lost-found";
 import overviewRouter from "./overview";
+import adminOperationsRouter from "./admin-operations";
 
 const router: IRouter = Router();
 
@@ -16,5 +17,6 @@ router.use(teeSheetsRouter);
 router.use(intelligentOperationsRouter);
 router.use(lostFoundRouter);
 router.use(overviewRouter);
+router.use(adminOperationsRouter);
 
 export default router;

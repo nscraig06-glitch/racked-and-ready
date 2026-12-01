@@ -1434,7 +1434,9 @@ export const GetBoardResponse = zod.object({
   "location": zod.string(),
   "flags": zod.array(zod.string()),
   "updatedAt": zod.string(),
-  "updatedBy": zod.string()
+  "updatedBy": zod.string(),
+  "previousStatus": zod.enum(['to_pull', 'pulled', 'staged', 'on_course', 'returned', 'cleaned', 'racked', 'taken_home']).optional(),
+  "previousDate": zod.string().optional()
 })),
   "guests": zod.array(zod.object({
   "id": zod.string(),
@@ -1470,7 +1472,8 @@ export const ChangeTaskStatusBody = zod.object({
   "alternateLocation": zod.boolean().optional(),
   "usePreferences": zod.boolean().optional(),
   "pin": zod.string().optional(),
-  "device": zod.enum(['kiosk', 'phone', 'desktop']).optional()
+  "device": zod.enum(['kiosk', 'phone', 'desktop']).optional(),
+  "closePreviousTasks": zod.boolean().optional()
 })
 
 export const ChangeTaskStatusResponse = zod.object({
@@ -1936,6 +1939,41 @@ export const SaveSettingsBody = zod.object({
 })
 
 export const SaveSettingsResponse = zod.object({
+  "ok": zod.boolean(),
+  "message": zod.string()
+})
+
+
+export const PreviewOperationalResetBody = zod.object({
+  "range": zod.enum(['all', 'before', 'single']),
+  "date": zod.string().optional(),
+  "markBagsRacked": zod.boolean(),
+  "clearRequests": zod.boolean(),
+  "closeReports": zod.boolean()
+})
+
+export const PreviewOperationalResetResponse = zod.object({
+  "versionCount": zod.number().int(),
+  "dateCount": zod.number().int(),
+  "taskCount": zod.number().int(),
+  "requestCount": zod.number().int(),
+  "activeBagCount": zod.number().int(),
+  "reportCount": zod.number().int(),
+  "summary": zod.string()
+})
+
+
+export const ResetOperationsBody = zod.object({
+  "range": zod.enum(['all', 'before', 'single']),
+  "date": zod.string().optional(),
+  "markBagsRacked": zod.boolean(),
+  "clearRequests": zod.boolean(),
+  "closeReports": zod.boolean()
+}).and(zod.object({
+  "confirmation": zod.string()
+}))
+
+export const ResetOperationsResponse = zod.object({
   "ok": zod.boolean(),
   "message": zod.string()
 })

@@ -707,6 +707,8 @@ export interface BagTask {
   flags: string[];
   updatedAt: string;
   updatedBy: string;
+  previousStatus?: BagStatus;
+  previousDate?: string;
 }
 
 export interface BoardGuest {
@@ -760,6 +762,38 @@ export interface StatusInput {
   usePreferences?: boolean;
   pin?: string;
   device?: StatusInputDevice;
+  closePreviousTasks?: boolean;
+}
+
+export type OperationalResetInputRange = typeof OperationalResetInputRange[keyof typeof OperationalResetInputRange];
+
+
+export const OperationalResetInputRange = {
+  all: 'all',
+  before: 'before',
+  single: 'single',
+} as const;
+
+export interface OperationalResetInput {
+  range: OperationalResetInputRange;
+  date?: string;
+  markBagsRacked: boolean;
+  clearRequests: boolean;
+  closeReports: boolean;
+}
+
+export type OperationalResetConfirmation = OperationalResetInput & {
+  confirmation: string;
+};
+
+export interface OperationalResetPreview {
+  versionCount: number;
+  dateCount: number;
+  taskCount: number;
+  requestCount: number;
+  activeBagCount: number;
+  reportCount: number;
+  summary: string;
 }
 
 export interface RequestInput {

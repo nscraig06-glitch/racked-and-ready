@@ -322,7 +322,7 @@ export function preview(state: State, input: Input, canCreateMembers = true): Pr
 }
 export function taskForBag(ctx: Context, bagId: string, date: string, time: string, source: Task["source"]): Task {
   const bag = ctx.state.bags.find(b => b.id === bagId && b.active);
-  assert(bag && !isTakenHome(bag), "Bag is inactive or taken home. Check it in first.", 409);
+  assert(bag && (!isTakenHome(bag) || source === "tee_sheet"), "Bag is inactive or taken home. Check it in first.", 409);
   return {
     id: uid(), bagId, name: bag.name, memberNumber: bag.memberNumber, slot: bag.slot,
     description: bag.description, date, teeTime: time, status: "to_pull", source, location: "",
@@ -378,7 +378,12 @@ export function commit(ctx: Context, input: Input) {
       : change;
   });
   for (const row of savedRows.filter(r => r.bagId && !r.skip && r.classification === "matched_member")) {
-    if (state.bags.some(b => b.id === row.bagId && isTakenHome(b))) continue;
+    const bag = state.bags.find(b => b.id === row.bagId);
+    if (bag && isTakenHome(bag)) {
+      const latestAbsence = state.tasks.filter(t => t.bagId === bag.id && t.status === "taken_home")
+        .sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt.localeCompare(a.updatedAt))[0];
+      if (!latestAbsence || input.date <= latestAbsence.date) continue;
+    }
     const normalized = normalizeName(row.playerName);
     if (normalized) {
       const sameNameBags = state.bags.filter(b => b.active && normalizeName(b.name) === normalized);

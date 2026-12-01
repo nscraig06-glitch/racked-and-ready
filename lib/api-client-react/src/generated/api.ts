@@ -67,6 +67,9 @@ import type {
   LostPhotoUpload,
   LostPhotoUploadInput,
   LostStatusInput,
+  OperationalResetConfirmation,
+  OperationalResetInput,
+  OperationalResetPreview,
   OperationsOverview,
   QuestionInput,
   RegistryInput,
@@ -4562,5 +4565,169 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getSaveSettingsMutationOptions(options), queryClient);
+    }
+
+export const getPreviewOperationalResetUrl = () => {
+
+
+
+
+  return `/api/admin/reset-preview`
+}
+
+export const previewOperationalReset = async (operationalResetInput: OperationalResetInput, options?: Parameters<typeof customFetch>[1]): Promise<OperationalResetPreview> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<OperationalResetPreview>(getPreviewOperationalResetUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(operationalResetInput)
+  }
+);}
+
+
+
+
+
+export const getPreviewOperationalResetMutationKey = () => ['previewOperationalReset'] as const;
+
+export const getPreviewOperationalResetMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewOperationalReset>>, TError,PreviewOperationalResetMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewOperationalReset>>, TError,PreviewOperationalResetMutationVariables, TContext> => {
+
+const mutationKey = getPreviewOperationalResetMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewOperationalReset>>, PreviewOperationalResetMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewOperationalReset(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewOperationalResetMutationResult = NonNullable<Awaited<ReturnType<typeof previewOperationalReset>>>
+    export type PreviewOperationalResetMutationBody = BodyType<OperationalResetInput>
+    export type PreviewOperationalResetMutationError = ErrorType<unknown>
+    export type PreviewOperationalResetMutationVariables = {data: BodyType<OperationalResetInput>}
+
+    export const usePreviewOperationalReset = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewOperationalReset>>, TError,PreviewOperationalResetMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewOperationalReset>>,
+        TError,
+        PreviewOperationalResetMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPreviewOperationalResetMutationOptions(options), queryClient);
+    }
+
+export const getResetOperationsUrl = () => {
+
+
+
+
+  return `/api/admin/reset`
+}
+
+export const resetOperations = async (operationalResetConfirmation: OperationalResetConfirmation, options?: Parameters<typeof customFetch>[1]): Promise<Success> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Success>(getResetOperationsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(operationalResetConfirmation)
+  }
+);}
+
+
+
+
+
+export const getResetOperationsMutationKey = () => ['resetOperations'] as const;
+
+export const getResetOperationsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetOperations>>, TError,ResetOperationsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resetOperations>>, TError,ResetOperationsMutationVariables, TContext> => {
+
+const mutationKey = getResetOperationsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resetOperations>>, ResetOperationsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  resetOperations(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResetOperationsMutationResult = NonNullable<Awaited<ReturnType<typeof resetOperations>>>
+    export type ResetOperationsMutationBody = BodyType<OperationalResetConfirmation>
+    export type ResetOperationsMutationError = ErrorType<unknown>
+    export type ResetOperationsMutationVariables = {data: BodyType<OperationalResetConfirmation>}
+
+    export const useResetOperations = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resetOperations>>, TError,ResetOperationsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof resetOperations>>,
+        TError,
+        ResetOperationsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getResetOperationsMutationOptions(options), queryClient);
     }
 

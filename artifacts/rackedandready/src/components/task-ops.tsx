@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils';
 
 type Ops = {
   setStatus: (tasks: BagTask[], status: BagStatus, correctionFrom?: BagStatus) => void;
+  confirmPreviousRacked: (tasks: BagTask[]) => void;
   editTime: (task: BagTask) => void;
   pending: boolean;
 };
@@ -166,6 +167,11 @@ export function TaskOpsProvider({ children }: { children: ReactNode }) {
   const value = useMemo<Ops>(
     () => ({
       setStatus,
+      confirmPreviousRacked: (tasks) => {
+        const eligible = tasks.filter((task) => task.previousDate && task.status === 'to_pull' && !task.cancelled);
+        if (!eligible.length) return;
+        run({ taskIds: eligible.map((task) => task.id), status: 'racked', closePreviousTasks: true });
+      },
       editTime: (t) => {
         setTimeTask(t);
         setNewTime(t.teeTime);
@@ -173,7 +179,7 @@ export function TaskOpsProvider({ children }: { children: ReactNode }) {
       },
       pending: change.isPending,
     }),
-    [setStatus, change.isPending],
+    [setStatus, run, change.isPending],
   );
 
   return (

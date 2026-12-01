@@ -79,6 +79,7 @@ export default function PullListPage() {
   const [status, setStatus] = useState<BagStatus | 'all'>('all');
   const [next2h, setNext2h] = useState(false);
   const [showRacked, setShowRacked] = useState(false);
+  const [previousOnly, setPreviousOnly] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const [eodFirst, setEodFirst] = useState(readEodFirst);
   useEffect(() => {
@@ -108,6 +109,8 @@ export default function PullListPage() {
   }, [date]);
 
   const tasks = board.data?.tasks;
+  const canManagePrevious = !!workspace.data && (workspace.data.demo || !workspace.data.kiosk && isSupervisor(workspace.data.role));
+  const previousCount = (tasks ?? []).filter((task) => task.previousDate && task.status === 'to_pull' && !task.cancelled).length;
   useEffect(() => {
     if (!tasks) return;
     const reqs = tasks.filter((t) => t.source === 'request' && t.status === 'to_pull').map((t) => t.id);
@@ -128,6 +131,7 @@ export default function PullListPage() {
     const now = nowMinutes();
     return sortTasks(tasks ?? []).filter((t) => {
       if (t.cancelled && t.status === 'to_pull') return false;
+      if (previousOnly && (!t.previousDate || t.status !== 'to_pull')) return false;
       if (status !== 'all' && t.status !== status) return false;
       if (status === 'all' && !showRacked && (t.status === 'racked' || t.status === 'taken_home')) return false;
       if (s && !`${t.name} ${t.slot} ${t.description}`.toLowerCase().includes(s)) return false;
@@ -137,9 +141,9 @@ export default function PullListPage() {
       }
       return true;
     });
-  }, [tasks, q, status, next2h, showRacked]);
+  }, [tasks, q, status, next2h, showRacked, previousOnly]);
   const visibleGuests = useMemo(() => {
-    if (status !== 'all' && status !== 'to_pull') return [];
+    if (previousOnly || status !== 'all' && status !== 'to_pull') return [];
     const s = q.trim().toLowerCase();
     const now = nowMinutes();
     return (board.data?.guests ?? []).filter((guest) => {
@@ -150,7 +154,7 @@ export default function PullListPage() {
       }
       return true;
     });
-  }, [board.data?.guests, q, status, next2h]);
+  }, [board.data?.guests, q, status, next2h, previousOnly]);
   const groups = useMemo(() => groupTasksWithGuests(visible, visibleGuests, eodFirst), [visible, visibleGuests, eodFirst]);
   const guestTimeGroups = useMemo(() => groupGuestsByTime(visibleGuests, eodFirst), [visibleGuests, eodFirst]);
   const slotSections = useMemo(() => {
@@ -239,13 +243,22 @@ export default function PullListPage() {
             <button
               key={s}
               type="button"
-              onClick={() => setStatus(s)}
+              onClick={() => { setStatus(s); setPreviousOnly(false); }}
               className={cn('min-h-11 shrink-0 rounded-full border px-4 text-sm font-bold', status === s ? 'border-primary bg-primary text-primary-foreground' : 'bg-card')}
               data-testid={`filter-${s}`}
             >
               {s === 'all' ? 'All open' : STATUS_META[s].label}
             </button>
           ))}
+          {canManagePrevious && (
+            <button
+              type="button"
+              onClick={() => { setPreviousOnly((value) => !value); setStatus('to_pull'); }}
+              className={cn('min-h-11 shrink-0 rounded-full border px-4 text-sm font-bold', previousOnly ? 'border-amber-600 bg-amber-100 text-amber-950' : 'bg-card')}
+              aria-pressed={previousOnly}
+              data-testid="filter-unfinished-previous"
+            >Unfinished from earlier days{previousCount ? ` · ${previousCount}` : ''}</button>
+          )}
         </div>
         {status === 'to_pull' && (
           <div className="flex justify-start" data-testid="pull-sort-row">
@@ -377,9 +390,20 @@ export default function PullListPage() {
           <span className="px-2 font-display text-lg font-bold">{sel.size} selected</span>
           <div className="ml-auto flex gap-2">
             <Button variant="ghost" className="text-primary-foreground" onClick={() => setSel(new Set())}>Clear</Button>
-            <Button className="bg-[hsl(46_95%_58%)] border-[hsl(46_95%_50%)] text-primary" disabled={ops.pending} onClick={() => { ops.setStatus(selected.filter((t) => t.status === 'to_pull' && !t.cancelled), 'pulled'); setSel(new Set()); }} data-testid="button-bulk-pulled">Mark pulled</Button>
-            <Button className="bg-[hsl(199_60%_40%)] border-[hsl(199_60%_34%)]" disabled={ops.pending} onClick={() => { ops.setStatus(selected, 'staged'); setSel(new Set()); }} data-testid="button-bulk-staged">Stage</Button>
-            <Button className="bg-[hsl(172_45%_38%)] border-[hsl(172_45%_32%)]" disabled={ops.pending} onClick={() => { ops.setStatus(selected, 'cleaned'); setSel(new Set()); }} data-testid="button-bulk-cleaned">Mark cleaned</Button>
+            {previousOnly ? (
+              <Button
+                className="bg-[hsl(172_45%_38%)] border-[hsl(172_45%_32%)] text-white"
+                disabled={ops.pending || !selected.some((task) => task.previousDate)}
+                onClick={() => { ops.confirmPreviousRacked(selected); setSel(new Set()); }}
+                data-testid="button-bulk-previous-racked"
+              >Mark selected as Racked</Button>
+            ) : (
+              <>
+                <Button className="bg-[hsl(46_95%_58%)] border-[hsl(46_95%_50%)] text-primary" disabled={ops.pending} onClick={() => { ops.setStatus(selected.filter((t) => t.status === 'to_pull' && !t.cancelled), 'pulled'); setSel(new Set()); }} data-testid="button-bulk-pulled">Mark pulled</Button>
+                <Button className="bg-[hsl(199_60%_40%)] border-[hsl(199_60%_34%)]" disabled={ops.pending} onClick={() => { ops.setStatus(selected, 'staged'); setSel(new Set()); }} data-testid="button-bulk-staged">Stage</Button>
+                <Button className="bg-[hsl(172_45%_38%)] border-[hsl(172_45%_32%)]" disabled={ops.pending} onClick={() => { ops.setStatus(selected, 'cleaned'); setSel(new Set()); }} data-testid="button-bulk-cleaned">Mark cleaned</Button>
+              </>
+            )}
           </div>
         </div>
       )}

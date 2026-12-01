@@ -2,6 +2,32 @@ import type { Bag, State, Task } from "./operation-types";
 
 export const stagingLocations = ["Cart", "Push Cart", "On Rack"];
 export const isTakenHome = (bag: Bag) => bag.takenHome ?? bag.currentStatus === "taken_home";
+export const unfinishedStatuses = ["pulled", "staged", "on_course", "returned", "cleaned"] as const;
+
+function earlierTasks(state: State, task: Task) {
+  return state.tasks.filter(t => t.bagId === task.bagId && t.date < task.date)
+    .sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt.localeCompare(a.updatedAt));
+}
+
+/** Most recent earlier operational state, unless a later rack confirmation closed it. */
+export function previousUnfinishedTask(state: State, task: Task): Task | undefined {
+  for (const prior of earlierTasks(state, task)) {
+    if (prior.status === "racked") return undefined;
+    if (prior.status === "taken_home" || unfinishedStatuses.includes(prior.status as typeof unfinishedStatuses[number])) return prior;
+  }
+  return undefined;
+}
+
+/** All unfinished tasks in the current physical cycle, newest date first. */
+export function previousUnfinishedTasks(state: State, task: Task): Task[] {
+  const found: Task[] = [];
+  for (const prior of earlierTasks(state, task)) {
+    if (prior.status === "racked") break;
+    if (prior.status === "taken_home" || unfinishedStatuses.includes(prior.status as typeof unfinishedStatuses[number])) found.push(prior);
+  }
+  return found;
+}
+
 export function currentBag(state: State, bag: Bag): Bag {
   const latest = state.tasks.filter(t => t.bagId === bag.id && t.status !== "to_pull")
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
