@@ -28,7 +28,7 @@ catalog:
   tsx: ^4.21.0
   vite: ^7.3.2
   wouter: ^3.3.5
-  zod: 3.25.76
+  zod: 4.6.7
 
 minimumReleaseAge: 1440
 
@@ -66,6 +66,11 @@ overrides:
   '@tailwindcss/oxide>@tailwindcss/oxide-win32-x64-msvc': '-'
   brace-expansion@^5: ^5.0.12
   esbuild: 0.28.2
+  body-parser@^2: ^2.4.0
+  postcss-selector-parser@^6: ^6.1.5
+  qs@^6: ^6.17.1
+  undici@^7: ^7.30.1
+  zod@^4: ^4.6.7
   esbuild>@esbuild/aix-ppc64: '-'
   esbuild>@esbuild/android-arm: '-'
   esbuild>@esbuild/android-arm64: '-'
@@ -91,7 +96,7 @@ overrides:
   esbuild>@esbuild/win32-arm64: '-'
   esbuild>@esbuild/win32-ia32: '-'
   esbuild>@esbuild/win32-x64: '-'
-  fast-uri@^3: ^3.1.8
+  fast-uri@^3: ^3.1.9
   js-yaml: 4.3.2
   lightningcss>lightningcss-android-arm64: '-'
   lightningcss>lightningcss-darwin-arm64: '-'

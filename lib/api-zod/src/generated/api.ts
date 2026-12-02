@@ -15,12 +15,12 @@ export const GetOverviewResponse = zod.object({
   "canManage": zod.boolean(),
   "canAdmin": zod.boolean(),
   "stats": zod.object({
-  "toPull": zod.number().int(),
-  "pulled": zod.number().int(),
-  "awaitingCleaning": zod.number().int(),
-  "racked": zod.number().int(),
-  "upcomingTeeTimes": zod.number().int(),
-  "openIssues": zod.number().int()
+  "toPull": zod.int(),
+  "pulled": zod.int(),
+  "awaitingCleaning": zod.int(),
+  "racked": zod.int(),
+  "upcomingTeeTimes": zod.int(),
+  "openIssues": zod.int()
 }),
   "briefing": zod.object({
   "answer": zod.string(),
@@ -51,15 +51,15 @@ export const GetOverviewResponse = zod.object({
 })),
   "upcoming": zod.array(zod.object({
   "teeTime": zod.string(),
-  "players": zod.number().int(),
-  "storedBags": zod.number().int(),
-  "pendingBags": zod.number().int(),
-  "guestPlayers": zod.number().int(),
+  "players": zod.int(),
+  "storedBags": zod.int(),
+  "pendingBags": zod.int(),
+  "guestPlayers": zod.int(),
   "href": zod.string()
 })),
-  "upcomingTotal": zod.number().int(),
+  "upcomingTotal": zod.int(),
   "management": zod.object({
-  "openIncidents": zod.number().int(),
+  "openIncidents": zod.int(),
   "metrics": zod.array(zod.object({
   "key": zod.string(),
   "label": zod.string(),
@@ -77,7 +77,7 @@ export const GetOverviewResponse = zod.object({
 
 
 export const GetLostFoundConfigResponse = zod.object({
-  "retentionDays": zod.number().int(),
+  "retentionDays": zod.int(),
   "canManage": zod.boolean(),
   "canBrowse": zod.boolean(),
   "visionAvailable": zod.boolean(),
@@ -92,11 +92,11 @@ export const saveLostFoundConfigBodyRetentionDaysMax = 3650;
 
 
 export const SaveLostFoundConfigBody = zod.object({
-  "retentionDays": zod.number().int().min(1).max(saveLostFoundConfigBodyRetentionDaysMax)
+  "retentionDays": zod.int().min(1).max(saveLostFoundConfigBodyRetentionDaysMax)
 })
 
 export const SaveLostFoundConfigResponse = zod.object({
-  "retentionDays": zod.number().int(),
+  "retentionDays": zod.int(),
   "canManage": zod.boolean(),
   "canBrowse": zod.boolean(),
   "visionAvailable": zod.boolean(),
@@ -148,18 +148,18 @@ export const GetLostItemsResponse = zod.object({
   "photoIds": zod.array(zod.string()).max(getLostItemsResponseItemsItemOnePhotoIdsMax).optional()
 }).and(zod.object({
   "id": zod.string(),
-  "revision": zod.number().int(),
+  "revision": zod.int(),
   "status": zod.enum(['available', 'awaiting_pickup', 'returned', 'donated', 'discarded']),
   "createdAt": zod.string(),
   "updatedAt": zod.string(),
   "loggedById": zod.string(),
   "loggedBy": zod.string(),
-  "ageDays": zod.number().int(),
+  "ageDays": zod.int(),
   "photos": zod.array(zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "url": zod.string(),
-  "size": zod.number().int(),
+  "size": zod.int(),
   "contentType": zod.string()
 })),
   "history": zod.array(zod.object({
@@ -179,12 +179,12 @@ export const GetLostItemsResponse = zod.object({
   "notes": zod.string()
 }).optional()
 }))),
-  "active": zod.number().int(),
-  "foundToday": zod.number().int(),
-  "returnedThisMonth": zod.number().int(),
-  "awaitingPickup": zod.number().int(),
-  "aging": zod.number().int(),
-  "retentionDays": zod.number().int()
+  "active": zod.int(),
+  "foundToday": zod.int(),
+  "returnedThisMonth": zod.int(),
+  "awaitingPickup": zod.int(),
+  "aging": zod.int(),
+  "retentionDays": zod.int()
 })
 
 
@@ -270,18 +270,18 @@ export const CreateLostItemResponse = zod.object({
   "photoIds": zod.array(zod.string()).max(createLostItemResponseOnePhotoIdsMax).optional()
 }).and(zod.object({
   "id": zod.string(),
-  "revision": zod.number().int(),
+  "revision": zod.int(),
   "status": zod.enum(['available', 'awaiting_pickup', 'returned', 'donated', 'discarded']),
   "createdAt": zod.string(),
   "updatedAt": zod.string(),
   "loggedById": zod.string(),
   "loggedBy": zod.string(),
-  "ageDays": zod.number().int(),
+  "ageDays": zod.int(),
   "photos": zod.array(zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "url": zod.string(),
-  "size": zod.number().int(),
+  "size": zod.int(),
   "contentType": zod.string()
 })),
   "history": zod.array(zod.object({
@@ -348,18 +348,18 @@ export const GetLostItemResponse = zod.object({
   "photoIds": zod.array(zod.string()).max(getLostItemResponseOnePhotoIdsMax).optional()
 }).and(zod.object({
   "id": zod.string(),
-  "revision": zod.number().int(),
+  "revision": zod.int(),
   "status": zod.enum(['available', 'awaiting_pickup', 'returned', 'donated', 'discarded']),
   "createdAt": zod.string(),
   "updatedAt": zod.string(),
   "loggedById": zod.string(),
   "loggedBy": zod.string(),
-  "ageDays": zod.number().int(),
+  "ageDays": zod.int(),
   "photos": zod.array(zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "url": zod.string(),
-  "size": zod.number().int(),
+  "size": zod.int(),
   "contentType": zod.string()
 })),
   "history": zod.array(zod.object({
@@ -426,7 +426,7 @@ export const UpdateLostItemBody = zod.object({
   "notes": zod.string().max(updateLostItemBodyOneNotesMax).optional(),
   "photoIds": zod.array(zod.string()).max(updateLostItemBodyOnePhotoIdsMax).optional()
 }).and(zod.object({
-  "revision": zod.number().int().min(1)
+  "revision": zod.int().min(1)
 }))
 
 export const updateLostItemResponseOneDescriptionMax = 500;
@@ -470,18 +470,18 @@ export const UpdateLostItemResponse = zod.object({
   "photoIds": zod.array(zod.string()).max(updateLostItemResponseOnePhotoIdsMax).optional()
 }).and(zod.object({
   "id": zod.string(),
-  "revision": zod.number().int(),
+  "revision": zod.int(),
   "status": zod.enum(['available', 'awaiting_pickup', 'returned', 'donated', 'discarded']),
   "createdAt": zod.string(),
   "updatedAt": zod.string(),
   "loggedById": zod.string(),
   "loggedBy": zod.string(),
-  "ageDays": zod.number().int(),
+  "ageDays": zod.int(),
   "photos": zod.array(zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "url": zod.string(),
-  "size": zod.number().int(),
+  "size": zod.int(),
   "contentType": zod.string()
 })),
   "history": zod.array(zod.object({
@@ -518,7 +518,7 @@ export const changeLostItemStatusBodyNotesMax = 1000;
 
 export const ChangeLostItemStatusBody = zod.object({
   "action": zod.enum(['available', 'awaiting_pickup', 'returned', 'donated', 'discarded', 'retain']),
-  "revision": zod.number().int().min(1),
+  "revision": zod.int().min(1),
   "confirmed": zod.boolean(),
   "recipient": zod.string().max(changeLostItemStatusBodyRecipientMax).optional(),
   "memberId": zod.string().max(changeLostItemStatusBodyMemberIdMax).optional(),
@@ -566,18 +566,18 @@ export const ChangeLostItemStatusResponse = zod.object({
   "photoIds": zod.array(zod.string()).max(changeLostItemStatusResponseOnePhotoIdsMax).optional()
 }).and(zod.object({
   "id": zod.string(),
-  "revision": zod.number().int(),
+  "revision": zod.int(),
   "status": zod.enum(['available', 'awaiting_pickup', 'returned', 'donated', 'discarded']),
   "createdAt": zod.string(),
   "updatedAt": zod.string(),
   "loggedById": zod.string(),
   "loggedBy": zod.string(),
-  "ageDays": zod.number().int(),
+  "ageDays": zod.int(),
   "photos": zod.array(zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "url": zod.string(),
-  "size": zod.number().int(),
+  "size": zod.int(),
   "contentType": zod.string()
 })),
   "history": zod.array(zod.object({
@@ -622,21 +622,21 @@ export const GetLostFoundMetricsQueryParams = zod.object({
 })
 
 export const GetLostFoundMetricsResponse = zod.object({
-  "totalFound": zod.number().int(),
-  "totalReturned": zod.number().int(),
+  "totalFound": zod.int(),
+  "totalReturned": zod.int(),
   "returnRate": zod.number(),
-  "unclaimed": zod.number().int(),
+  "unclaimed": zod.int(),
   "categories": zod.array(zod.object({
   "label": zod.string(),
-  "count": zod.number().int()
+  "count": zod.int()
 })),
   "locations": zod.array(zod.object({
   "label": zod.string(),
-  "count": zod.number().int()
+  "count": zod.int()
 })),
   "trends": zod.array(zod.object({
   "label": zod.string(),
-  "count": zod.number().int()
+  "count": zod.int()
 })),
   "definition": zod.string()
 })
@@ -650,7 +650,7 @@ export const requestLostPhotoUploadBodySizeMax = 5242880;
 
 export const RequestLostPhotoUploadBody = zod.object({
   "name": zod.string().min(1).max(requestLostPhotoUploadBodyNameMax),
-  "size": zod.number().int().min(1).max(requestLostPhotoUploadBodySizeMax),
+  "size": zod.int().min(1).max(requestLostPhotoUploadBodySizeMax),
   "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp'])
 })
 
@@ -672,7 +672,7 @@ export const CompleteLostPhotoUploadResponse = zod.object({
   "id": zod.string(),
   "name": zod.string(),
   "url": zod.string(),
-  "size": zod.number().int(),
+  "size": zod.int(),
   "contentType": zod.string()
 })
 
@@ -763,39 +763,39 @@ export const GetAnalyticsSeriesResponse = zod.object({
 })),
   "timeline": zod.array(zod.object({
   "label": zod.string(),
-  "pulled": zod.number().int().nullable(),
-  "staged": zod.number().int().nullable(),
-  "returned": zod.number().int().nullable(),
-  "cleaned": zod.number().int().nullable(),
-  "racked": zod.number().int().nullable(),
-  "compliant": zod.number().int().nullable(),
-  "overrides": zod.number().int().nullable(),
-  "unverified": zod.number().int().nullable(),
-  "misplaced": zod.number().int(),
-  "complaints": zod.number().int(),
-  "openIncidents": zod.number().int().nullable(),
-  "added": zod.number().int(),
-  "moved": zod.number().int(),
-  "cancelled": zod.number().int(),
-  "demand": zod.number().int()
+  "pulled": zod.int().nullable(),
+  "staged": zod.int().nullable(),
+  "returned": zod.int().nullable(),
+  "cleaned": zod.int().nullable(),
+  "racked": zod.int().nullable(),
+  "compliant": zod.int().nullable(),
+  "overrides": zod.int().nullable(),
+  "unverified": zod.int().nullable(),
+  "misplaced": zod.int(),
+  "complaints": zod.int(),
+  "openIncidents": zod.int().nullable(),
+  "added": zod.int(),
+  "moved": zod.int(),
+  "cancelled": zod.int(),
+  "demand": zod.int()
 })),
   "workload": zod.array(zod.object({
   "label": zod.string(),
-  "pulled": zod.number().int().nullable(),
-  "staged": zod.number().int().nullable(),
-  "returned": zod.number().int().nullable(),
-  "cleaned": zod.number().int().nullable(),
-  "racked": zod.number().int().nullable(),
-  "compliant": zod.number().int().nullable(),
-  "overrides": zod.number().int().nullable(),
-  "unverified": zod.number().int().nullable(),
-  "misplaced": zod.number().int(),
-  "complaints": zod.number().int(),
-  "openIncidents": zod.number().int().nullable(),
-  "added": zod.number().int(),
-  "moved": zod.number().int(),
-  "cancelled": zod.number().int(),
-  "demand": zod.number().int()
+  "pulled": zod.int().nullable(),
+  "staged": zod.int().nullable(),
+  "returned": zod.int().nullable(),
+  "cleaned": zod.int().nullable(),
+  "racked": zod.int().nullable(),
+  "compliant": zod.int().nullable(),
+  "overrides": zod.int().nullable(),
+  "unverified": zod.int().nullable(),
+  "misplaced": zod.int(),
+  "complaints": zod.int(),
+  "openIncidents": zod.int().nullable(),
+  "added": zod.int(),
+  "moved": zod.int(),
+  "cancelled": zod.int(),
+  "demand": zod.int()
 })),
   "insights": zod.array(zod.string()),
   "staff": zod.array(zod.object({
@@ -830,39 +830,39 @@ export const GetAnalyticsInsightsResponse = zod.object({
 })),
   "timeline": zod.array(zod.object({
   "label": zod.string(),
-  "pulled": zod.number().int().nullable(),
-  "staged": zod.number().int().nullable(),
-  "returned": zod.number().int().nullable(),
-  "cleaned": zod.number().int().nullable(),
-  "racked": zod.number().int().nullable(),
-  "compliant": zod.number().int().nullable(),
-  "overrides": zod.number().int().nullable(),
-  "unverified": zod.number().int().nullable(),
-  "misplaced": zod.number().int(),
-  "complaints": zod.number().int(),
-  "openIncidents": zod.number().int().nullable(),
-  "added": zod.number().int(),
-  "moved": zod.number().int(),
-  "cancelled": zod.number().int(),
-  "demand": zod.number().int()
+  "pulled": zod.int().nullable(),
+  "staged": zod.int().nullable(),
+  "returned": zod.int().nullable(),
+  "cleaned": zod.int().nullable(),
+  "racked": zod.int().nullable(),
+  "compliant": zod.int().nullable(),
+  "overrides": zod.int().nullable(),
+  "unverified": zod.int().nullable(),
+  "misplaced": zod.int(),
+  "complaints": zod.int(),
+  "openIncidents": zod.int().nullable(),
+  "added": zod.int(),
+  "moved": zod.int(),
+  "cancelled": zod.int(),
+  "demand": zod.int()
 })),
   "workload": zod.array(zod.object({
   "label": zod.string(),
-  "pulled": zod.number().int().nullable(),
-  "staged": zod.number().int().nullable(),
-  "returned": zod.number().int().nullable(),
-  "cleaned": zod.number().int().nullable(),
-  "racked": zod.number().int().nullable(),
-  "compliant": zod.number().int().nullable(),
-  "overrides": zod.number().int().nullable(),
-  "unverified": zod.number().int().nullable(),
-  "misplaced": zod.number().int(),
-  "complaints": zod.number().int(),
-  "openIncidents": zod.number().int().nullable(),
-  "added": zod.number().int(),
-  "moved": zod.number().int(),
-  "cancelled": zod.number().int(),
-  "demand": zod.number().int()
+  "pulled": zod.int().nullable(),
+  "staged": zod.int().nullable(),
+  "returned": zod.int().nullable(),
+  "cleaned": zod.int().nullable(),
+  "racked": zod.int().nullable(),
+  "compliant": zod.int().nullable(),
+  "overrides": zod.int().nullable(),
+  "unverified": zod.int().nullable(),
+  "misplaced": zod.int(),
+  "complaints": zod.int(),
+  "openIncidents": zod.int().nullable(),
+  "added": zod.int(),
+  "moved": zod.int(),
+  "cancelled": zod.int(),
+  "demand": zod.int()
 })),
   "insights": zod.array(zod.string()),
   "staff": zod.array(zod.object({
@@ -907,39 +907,39 @@ export const GetAnalyticsResponse = zod.object({
 })),
   "timeline": zod.array(zod.object({
   "label": zod.string(),
-  "pulled": zod.number().int().nullable(),
-  "staged": zod.number().int().nullable(),
-  "returned": zod.number().int().nullable(),
-  "cleaned": zod.number().int().nullable(),
-  "racked": zod.number().int().nullable(),
-  "compliant": zod.number().int().nullable(),
-  "overrides": zod.number().int().nullable(),
-  "unverified": zod.number().int().nullable(),
-  "misplaced": zod.number().int(),
-  "complaints": zod.number().int(),
-  "openIncidents": zod.number().int().nullable(),
-  "added": zod.number().int(),
-  "moved": zod.number().int(),
-  "cancelled": zod.number().int(),
-  "demand": zod.number().int()
+  "pulled": zod.int().nullable(),
+  "staged": zod.int().nullable(),
+  "returned": zod.int().nullable(),
+  "cleaned": zod.int().nullable(),
+  "racked": zod.int().nullable(),
+  "compliant": zod.int().nullable(),
+  "overrides": zod.int().nullable(),
+  "unverified": zod.int().nullable(),
+  "misplaced": zod.int(),
+  "complaints": zod.int(),
+  "openIncidents": zod.int().nullable(),
+  "added": zod.int(),
+  "moved": zod.int(),
+  "cancelled": zod.int(),
+  "demand": zod.int()
 })),
   "workload": zod.array(zod.object({
   "label": zod.string(),
-  "pulled": zod.number().int().nullable(),
-  "staged": zod.number().int().nullable(),
-  "returned": zod.number().int().nullable(),
-  "cleaned": zod.number().int().nullable(),
-  "racked": zod.number().int().nullable(),
-  "compliant": zod.number().int().nullable(),
-  "overrides": zod.number().int().nullable(),
-  "unverified": zod.number().int().nullable(),
-  "misplaced": zod.number().int(),
-  "complaints": zod.number().int(),
-  "openIncidents": zod.number().int().nullable(),
-  "added": zod.number().int(),
-  "moved": zod.number().int(),
-  "cancelled": zod.number().int(),
-  "demand": zod.number().int()
+  "pulled": zod.int().nullable(),
+  "staged": zod.int().nullable(),
+  "returned": zod.int().nullable(),
+  "cleaned": zod.int().nullable(),
+  "racked": zod.int().nullable(),
+  "compliant": zod.int().nullable(),
+  "overrides": zod.int().nullable(),
+  "unverified": zod.int().nullable(),
+  "misplaced": zod.int(),
+  "complaints": zod.int(),
+  "openIncidents": zod.int().nullable(),
+  "added": zod.int(),
+  "moved": zod.int(),
+  "cancelled": zod.int(),
+  "demand": zod.int()
 })),
   "insights": zod.array(zod.string()),
   "staff": zod.array(zod.object({
@@ -983,7 +983,7 @@ export const GetOperationalAlertsResponse = zod.object({
   "resolvedAt": zod.string()
 })),
   "generatedAt": zod.string(),
-  "warningMinutes": zod.number().int(),
+  "warningMinutes": zod.int(),
   "rules": zod.array(zod.string())
 })
 
@@ -1042,7 +1042,7 @@ export const saveIntelligencePreferencesBodyWarningMinutesMax = 120;
 
 
 export const SaveIntelligencePreferencesBody = zod.object({
-  "warningMinutes": zod.number().int().min(saveIntelligencePreferencesBodyWarningMinutesMin).max(saveIntelligencePreferencesBodyWarningMinutesMax)
+  "warningMinutes": zod.int().min(saveIntelligencePreferencesBodyWarningMinutesMin).max(saveIntelligencePreferencesBodyWarningMinutesMax)
 })
 
 export const SaveIntelligencePreferencesResponse = zod.object({
@@ -1106,7 +1106,7 @@ export const getBagRoomResponseDraftRacksMax = 100;
 
 
 export const GetBagRoomResponse = zod.object({
-  "revision": zod.number().int(),
+  "revision": zod.int(),
   "publishedAt": zod.string(),
   "published": zod.object({
   "areas": zod.array(zod.object({
@@ -1117,10 +1117,10 @@ export const GetBagRoomResponse = zod.object({
   "id": zod.string().min(1).max(getBagRoomResponsePublishedRacksItemIdMax),
   "areaId": zod.string(),
   "name": zod.string().min(1).max(getBagRoomResponsePublishedRacksItemNameMax),
-  "x": zod.number().int().min(getBagRoomResponsePublishedRacksItemXMin).max(getBagRoomResponsePublishedRacksItemXMax),
-  "y": zod.number().int().min(getBagRoomResponsePublishedRacksItemYMin).max(getBagRoomResponsePublishedRacksItemYMax),
-  "rows": zod.number().int().min(1).max(getBagRoomResponsePublishedRacksItemRowsMax),
-  "columns": zod.number().int().min(1).max(getBagRoomResponsePublishedRacksItemColumnsMax),
+  "x": zod.int().min(getBagRoomResponsePublishedRacksItemXMin).max(getBagRoomResponsePublishedRacksItemXMax),
+  "y": zod.int().min(getBagRoomResponsePublishedRacksItemYMin).max(getBagRoomResponsePublishedRacksItemYMax),
+  "rows": zod.int().min(1).max(getBagRoomResponsePublishedRacksItemRowsMax),
+  "columns": zod.int().min(1).max(getBagRoomResponsePublishedRacksItemColumnsMax),
   "slots": zod.array(zod.string().min(1).max(getBagRoomResponsePublishedRacksItemSlotsItemMax)).max(getBagRoomResponsePublishedRacksItemSlotsMax)
 })).max(getBagRoomResponsePublishedRacksMax)
 }).optional(),
@@ -1133,10 +1133,10 @@ export const GetBagRoomResponse = zod.object({
   "id": zod.string().min(1).max(getBagRoomResponseDraftRacksItemIdMax),
   "areaId": zod.string(),
   "name": zod.string().min(1).max(getBagRoomResponseDraftRacksItemNameMax),
-  "x": zod.number().int().min(getBagRoomResponseDraftRacksItemXMin).max(getBagRoomResponseDraftRacksItemXMax),
-  "y": zod.number().int().min(getBagRoomResponseDraftRacksItemYMin).max(getBagRoomResponseDraftRacksItemYMax),
-  "rows": zod.number().int().min(1).max(getBagRoomResponseDraftRacksItemRowsMax),
-  "columns": zod.number().int().min(1).max(getBagRoomResponseDraftRacksItemColumnsMax),
+  "x": zod.int().min(getBagRoomResponseDraftRacksItemXMin).max(getBagRoomResponseDraftRacksItemXMax),
+  "y": zod.int().min(getBagRoomResponseDraftRacksItemYMin).max(getBagRoomResponseDraftRacksItemYMax),
+  "rows": zod.int().min(1).max(getBagRoomResponseDraftRacksItemRowsMax),
+  "columns": zod.int().min(1).max(getBagRoomResponseDraftRacksItemColumnsMax),
   "slots": zod.array(zod.string().min(1).max(getBagRoomResponseDraftRacksItemSlotsItemMax)).max(getBagRoomResponseDraftRacksItemSlotsMax)
 })).max(getBagRoomResponseDraftRacksMax)
 }).optional(),
@@ -1205,7 +1205,7 @@ export const saveBagRoomDraftBodyLayoutRacksMax = 100;
 
 
 export const SaveBagRoomDraftBody = zod.object({
-  "revision": zod.number().int().min(saveBagRoomDraftBodyRevisionMin),
+  "revision": zod.int().min(saveBagRoomDraftBodyRevisionMin),
   "layout": zod.object({
   "areas": zod.array(zod.object({
   "id": zod.string().min(1).max(saveBagRoomDraftBodyLayoutAreasItemIdMax),
@@ -1215,10 +1215,10 @@ export const SaveBagRoomDraftBody = zod.object({
   "id": zod.string().min(1).max(saveBagRoomDraftBodyLayoutRacksItemIdMax),
   "areaId": zod.string(),
   "name": zod.string().min(1).max(saveBagRoomDraftBodyLayoutRacksItemNameMax),
-  "x": zod.number().int().min(saveBagRoomDraftBodyLayoutRacksItemXMin).max(saveBagRoomDraftBodyLayoutRacksItemXMax),
-  "y": zod.number().int().min(saveBagRoomDraftBodyLayoutRacksItemYMin).max(saveBagRoomDraftBodyLayoutRacksItemYMax),
-  "rows": zod.number().int().min(1).max(saveBagRoomDraftBodyLayoutRacksItemRowsMax),
-  "columns": zod.number().int().min(1).max(saveBagRoomDraftBodyLayoutRacksItemColumnsMax),
+  "x": zod.int().min(saveBagRoomDraftBodyLayoutRacksItemXMin).max(saveBagRoomDraftBodyLayoutRacksItemXMax),
+  "y": zod.int().min(saveBagRoomDraftBodyLayoutRacksItemYMin).max(saveBagRoomDraftBodyLayoutRacksItemYMax),
+  "rows": zod.int().min(1).max(saveBagRoomDraftBodyLayoutRacksItemRowsMax),
+  "columns": zod.int().min(1).max(saveBagRoomDraftBodyLayoutRacksItemColumnsMax),
   "slots": zod.array(zod.string().min(1).max(saveBagRoomDraftBodyLayoutRacksItemSlotsItemMax)).max(saveBagRoomDraftBodyLayoutRacksItemSlotsMax)
 })).max(saveBagRoomDraftBodyLayoutRacksMax)
 })
@@ -1235,7 +1235,7 @@ export const publishBagRoomBodyRevisionMin = 0;
 
 
 export const PublishBagRoomBody = zod.object({
-  "revision": zod.number().int().min(publishBagRoomBodyRevisionMin)
+  "revision": zod.int().min(publishBagRoomBodyRevisionMin)
 })
 
 export const PublishBagRoomResponse = zod.object({
@@ -1444,17 +1444,17 @@ export const GetBoardResponse = zod.object({
   "date": zod.string(),
   "teeTime": zod.string()
 })),
-  "total": zod.number().int(),
-  "ready": zod.number().int(),
-  "pulled": zod.number().int().optional(),
-  "staged": zod.number().int().optional(),
-  "toPull": zod.number().int(),
-  "returned": zod.number().int(),
-  "cleaned": zod.number().int(),
-  "racked": zod.number().int(),
-  "openReports": zod.number().int(),
+  "total": zod.int(),
+  "ready": zod.int(),
+  "pulled": zod.int().optional(),
+  "staged": zod.int().optional(),
+  "toPull": zod.int(),
+  "returned": zod.int(),
+  "cleaned": zod.int(),
+  "racked": zod.int(),
+  "openReports": zod.int(),
   "lastImportAt": zod.string(),
-  "importVersion": zod.number().int()
+  "importVersion": zod.int()
 })
 
 
@@ -1648,9 +1648,9 @@ export const PreviewImportResponse = zod.object({
   "oldTime": zod.string(),
   "newTime": zod.string()
 })).optional(),
-  "matched": zod.number().int(),
-  "noBag": zod.number().int(),
-  "errors": zod.number().int()
+  "matched": zod.int(),
+  "noBag": zod.int(),
+  "errors": zod.int()
 })
 
 
@@ -1661,11 +1661,11 @@ export const GetImportsQueryParams = zod.object({
 export const GetImportsResponseItem = zod.object({
   "id": zod.string(),
   "date": zod.string(),
-  "version": zod.number().int(),
+  "version": zod.int(),
   "source": zod.string(),
   "importedAt": zod.string(),
   "importedBy": zod.string(),
-  "rowCount": zod.number().int(),
+  "rowCount": zod.int(),
   "added": zod.array(zod.object({
   "name": zod.string(),
   "bagId": zod.string(),
@@ -1736,11 +1736,11 @@ export const CommitImportBody = zod.object({
 export const CommitImportResponse = zod.object({
   "id": zod.string(),
   "date": zod.string(),
-  "version": zod.number().int(),
+  "version": zod.int(),
   "source": zod.string(),
   "importedAt": zod.string(),
   "importedBy": zod.string(),
-  "rowCount": zod.number().int(),
+  "rowCount": zod.int(),
   "added": zod.array(zod.object({
   "name": zod.string(),
   "bagId": zod.string(),
@@ -1953,12 +1953,12 @@ export const PreviewOperationalResetBody = zod.object({
 })
 
 export const PreviewOperationalResetResponse = zod.object({
-  "versionCount": zod.number().int(),
-  "dateCount": zod.number().int(),
-  "taskCount": zod.number().int(),
-  "requestCount": zod.number().int(),
-  "activeBagCount": zod.number().int(),
-  "reportCount": zod.number().int(),
+  "versionCount": zod.int(),
+  "dateCount": zod.int(),
+  "taskCount": zod.int(),
+  "requestCount": zod.int(),
+  "activeBagCount": zod.int(),
+  "reportCount": zod.int(),
   "summary": zod.string()
 })
 
