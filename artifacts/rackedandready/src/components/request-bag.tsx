@@ -10,6 +10,8 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { errMsg, invalidateAll } from '@/lib/ops';
 import { SlotTag, InlineError } from '@/components/kit';
+import { useRegional } from '@/hooks/use-regional';
+import { dateParts } from '@workspace/club-regional';
 
 export function BagPicker({ value, onChange, autoFocus }: { value: Bag | null; onChange: (b: Bag | null) => void; autoFocus?: boolean }) {
   const [q, setQ] = useState('');
@@ -62,11 +64,12 @@ export function BagPicker({ value, onChange, autoFocus }: { value: Bag | null; o
 }
 
 export function RequestBagDialog({ date, trigger }: { date: string; trigger?: ReactNode }) {
+  const { regional } = useRegional();
   const [open, setOpen] = useState(false);
   const [bag, setBag] = useState<Bag | null>(null);
   const [neededBy, setNeededBy] = useState(() => {
-    const d = new Date(Date.now() + 20 * 60000);
-    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    const p = dateParts(new Date(Date.now() + 20 * 60000), regional.timeZone);
+    return `${p.hour}:${p.minute}`;
   });
   const [location, setLocation] = useState('Bag drop');
   const req = useRequestBag();

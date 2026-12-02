@@ -6,6 +6,8 @@ import { actor, assert, canViewMemberNumbers, log, readAccess, supervisor } from
 import { emptyLostStore, seedLostFound } from "./lost-found-demo";
 import { localDate, shiftDate } from "./operational-evidence";
 import { uid } from "./operation-seed";
+import { DEFAULT_CLOCK } from "@workspace/club-regional";
+import { clubZone } from "./regional-settings";
 
 export const activeLost = (item: LostRecord) => ["available", "awaiting_pickup"].includes(item.status);
 export function lostActor(ctx: Context) {
@@ -24,13 +26,13 @@ export function lostBrowse(ctx: Context) {
   readAccess(ctx);
   assert(!ctx.session.kiosk, "Inventory management is unavailable in kiosk mode. Use Log Found Item.", 403);
 }
-export function lostAge(date: string, clock = new Date()) {
-  return Math.max(0, Math.floor((Date.parse(`${localDate(clock)}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86400000));
+export function lostAge(date: string, clock = new Date(), zone = DEFAULT_CLOCK.timeZone) {
+  return Math.max(0, Math.floor((Date.parse(`${localDate(clock, zone)}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86400000));
 }
-export function validLostDate(value: string, allowFuture = false) {
+export function validLostDate(value: string, allowFuture = false, zone = DEFAULT_CLOCK.timeZone) {
   const instant = new Date(`${value}T12:00:00Z`);
   assert(/^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(instant.getTime()) && instant.toISOString().slice(0, 10) === value, "Choose a valid date.");
-  assert(allowFuture || value <= localDate(new Date()), "Date found cannot be in the future.");
+  assert(allowFuture || value <= localDate(new Date(), zone), "Date found cannot be in the future.");
 }
 export function lostConfig(ctx: Context) {
   readAccess(ctx);
@@ -51,23 +53,23 @@ export function lostItem(ctx: Context, id: string) {
 export function lostView(ctx: Context, item: LostRecord) {
   const photos = lostStore(ctx).photos.filter(p => p.itemId === item.id && item.photoIds?.includes(p.id))
     .map(({ id, name, url, size, contentType }) => ({ id, name, url, size, contentType }));
-  return { ...item, ageDays: lostAge(item.dateFound), photos };
+  return { ...item, ageDays: lostAge(item.dateFound, new Date(), clubZone(ctx.state)), photos };
 }
 export function lostInventory(ctx: Context, clock = new Date()) {
   lostBrowse(ctx);
-  const store = lostStore(ctx), date = localDate(clock);
+  const store = lostStore(ctx), zone = clubZone(ctx.state), date = localDate(clock, zone);
   return {
     items: [...store.items].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).map(i => lostView(ctx, i)),
     active: store.items.filter(activeLost).length,
     foundToday: store.items.filter(i => i.dateFound === date).length,
-    returnedThisMonth: store.items.filter(i => i.returnRecord && localDate(new Date(i.returnRecord.at)).slice(0, 7) === date.slice(0, 7)).length,
+    returnedThisMonth: store.items.filter(i => i.returnRecord && localDate(new Date(i.returnRecord.at), zone).slice(0, 7) === date.slice(0, 7)).length,
     awaitingPickup: store.items.filter(i => i.status === "awaiting_pickup").length,
-    aging: store.items.filter(i => activeLost(i) && lostAge(i.dateFound, clock) > store.retentionDays).length,
+    aging: store.items.filter(i => activeLost(i) && lostAge(i.dateFound, clock, zone) > store.retentionDays).length,
     retentionDays: store.retentionDays,
   };
 }
 function details(ctx: Context, input: z.infer<typeof V.CreateLostItemBody>, old?: LostRecord) {
-  validLostDate(input.dateFound);
+  validLostDate(input.dateFound, false, clubZone(ctx.state));
   const description = input.description.trim(), locationFound = input.locationFound.trim();
   assert(description && locationFound, "Description and location found are required.");
   const memberId = input.memberId?.trim() ?? "";
@@ -166,19 +168,19 @@ export function lostMetrics(ctx: Context, from = "", to = "", clock = new Date()
   return { totalFound: items.length, totalReturned: returned, returnRate: items.length ? returned / items.length * 100 : 0,
     unclaimed: items.filter(activeLost).length, categories: counts(items.map(i => i.category)),
     locations: counts(items.map(i => i.locationFound)),
-    trends: counts(all.filter(i => i.returnRecord && (!from || localDate(new Date(i.returnRecord.at)) >= from) &&
-      (!to || localDate(new Date(i.returnRecord.at)) <= to)).map(i => localDate(new Date(i.returnRecord!.at)).slice(0, 7))).sort((a, b) => a.label.localeCompare(b.label)),
-    definition: `Found counts, return rate and unclaimed counts use items found within the selected dates. Return rate is the percentage of that cohort returned so far. Return trends use actual return dates. Data as of ${localDate(clock)}; no missing history is inferred.` };
+    trends: counts(all.filter(i => i.returnRecord && (!from || localDate(new Date(i.returnRecord.at), clubZone(ctx.state)) >= from) &&
+      (!to || localDate(new Date(i.returnRecord.at), clubZone(ctx.state)) <= to)).map(i => localDate(new Date(i.returnRecord!.at), clubZone(ctx.state)).slice(0, 7))).sort((a, b) => a.label.localeCompare(b.label)),
+    definition: `Found counts, return rate and unclaimed counts use items found within the selected dates. Return rate is the percentage of that cohort returned so far. Return trends use actual return dates. Data as of ${localDate(clock, clubZone(ctx.state))}; no missing history is inferred.` };
 }
 export function lostAnswer(ctx: Context, q: string, clock: Date) {
   readAccess(ctx);
-  const items = lostStore(ctx).items, date = localDate(clock);
+  const items = lostStore(ctx).items, zone = clubZone(ctx.state), date = localDate(clock, zone);
   let matching = items, label = "retained lost items";
   if (/rangefinder/.test(q)) { matching = matching.filter(i => i.category === "Rangefinders"); label = "rangefinders"; }
   if (/week/.test(q)) { matching = matching.filter(i => i.dateFound >= shiftDate(date, -6) && i.dateFound <= date); label += " found in the last 7 local dates"; }
   if (/pickup|pick.up/.test(q)) { matching = matching.filter(i => i.status === "awaiting_pickup"); label = "items awaiting pickup"; }
   else if (/returned/.test(q)) {
-    matching = matching.filter(i => i.returnRecord && (!/month/.test(q) || localDate(new Date(i.returnRecord.at)).slice(0, 7) === date.slice(0, 7)));
+    matching = matching.filter(i => i.returnRecord && (!/month/.test(q) || localDate(new Date(i.returnRecord.at), zone).slice(0, 7) === date.slice(0, 7)));
     label = /month/.test(q) ? "items returned this month" : "returned items";
   } else if (/unclaimed|lost items|lost and found|lost & found/.test(q)) { matching = matching.filter(activeLost); label = "active unclaimed items"; }
   return {

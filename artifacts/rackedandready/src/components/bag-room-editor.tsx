@@ -8,7 +8,8 @@ import { InlineError } from '@/components/kit';
 import { Panel, SectionTitle } from '@/components/intel-kit';
 import { useToast } from '@/hooks/use-toast';
 import { invalidateAll } from '@/lib/ops';
-import { normSlot, stamp } from '@/lib/intel';
+import { normSlot } from '@/lib/intel';
+import { useRegional } from '@/hooks/use-regional';
 import { cn } from '@/lib/utils';
 
 type Pattern = { prefix: string; start: number; style: 'seq' | 'rowcol' };
@@ -67,6 +68,7 @@ function Num({ label, value, min, max, onChange, testId }: { label: string; valu
 }
 
 export function BagRoomEditor({ room, onRefresh, onPreview }: { room: BagRoom; onRefresh: () => Promise<unknown>; onPreview: (l: StorageLayout) => void }) {
+  const { stamp } = useRegional();
   const save = useSaveBagRoomDraft();
   const publish = usePublishBagRoom();
   const qc = useQueryClient();

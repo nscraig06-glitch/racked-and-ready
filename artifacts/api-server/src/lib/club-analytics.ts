@@ -4,14 +4,16 @@ import type { State } from "./operation-types";
 import { assert } from "./operation-store";
 import { eligibleTask, localDate, localMinutes, shiftDate, teeInstant } from "./operational-evidence";
 import { evaluateAlerts } from "./operational-alerts";
+import { DEFAULT_CLOCK, calendarDate, instantStamp, wallTime, type RegionalClock } from "@workspace/club-regional";
+import { clubZone, regionalSettings } from "./regional-settings";
 
 type ResponsePoint = z.infer<typeof V.GetAnalyticsResponse>["timeline"][number];
 type Point = { [K in keyof ResponsePoint]: NonNullable<ResponsePoint[K]> };
 type Metric = z.infer<typeof V.GetAnalyticsResponse>["metrics"][number];
 export type Filters = { from: string; to: string; category: string; staffId: string };
-export function analyticsFilters(query: unknown, clock = new Date()): Filters {
+export function analyticsFilters(query: unknown, clock = new Date(), zone = DEFAULT_CLOCK.timeZone): Filters {
   const p = V.GetAnalyticsQueryParams.parse(query);
-  const from = p.from || localDate(clock), to = p.to || localDate(clock);
+  const from = p.from || localDate(clock, zone), to = p.to || localDate(clock, zone);
   for (const date of [from, to]) assert(/^\d{4}-\d{2}-\d{2}$/.test(date) &&
     !Number.isNaN(Date.parse(`${date}T12:00:00Z`)) && new Date(`${date}T12:00:00Z`).toISOString().slice(0, 10) === date, "Choose valid report dates.");
   assert(from <= to && Date.parse(to) - Date.parse(from) <= 365 * 86400000, "Choose a date range of at most 366 days.");
@@ -24,16 +26,17 @@ function blank(label: string): Point {
     overrides: 0, unverified: 0, misplaced: 0, complaints: 0, openIncidents: 0, added: 0, moved: 0, cancelled: 0, demand: 0 };
 }
 export function analytics(state: State, f: Filters, clock = new Date(), compare = true, cutoff?: number): z.infer<typeof V.GetAnalyticsResponse> {
+  const zone = clubZone(state), today = localDate(clock, zone);
   assert(!f.staffId || state.staff.some(s => s.id === f.staffId), "Unknown staff filter.");
   const inRange = (date: string) => date >= f.from && date <= f.to;
   const recordedInRange = (at: string) => inRange(eventDate(at)) && (cutoff === undefined || Date.parse(at) <= cutoff);
-  const eventDate = (at: string) => localDate(new Date(at));
+  const eventDate = (at: string) => localDate(new Date(at), zone);
   const category = (name: string) => f.category === "all" || f.category === name;
   const since = state.evidence?.since || "";
-  const eventAvailable = !!since && eventDate(since) <= f.to && f.from <= localDate(clock);
-  const complete = !!since && eventDate(since) < f.from && f.to <= localDate(clock);
+  const eventAvailable = !!since && eventDate(since) <= f.to && f.from <= today;
+  const complete = !!since && eventDate(since) < f.from && f.to <= today;
   const coverage = (!since ? "Structured history has not started. Existing import/report records remain available; historical stage counts are unavailable." :
-    `${complete ? "Complete structured-event coverage" : "Partial history"} for this range through report generation. Collection began ${since}. Earlier stage and cleaning history is unavailable. Current-state counts are not historical snapshots. Comparisons ending today stop at the equivalent Mountain time in the previous period.`
+    `${complete ? "Complete structured-event coverage" : "Partial history"} for this range through report generation. Collection began ${instantStamp(since, regionalSettings(state))}. Earlier stage and cleaning history is unavailable. Current-state counts are not historical snapshots. Comparisons ending today stop at the equivalent club-local time (${zone}) in the previous period.`
     ) + (f.staffId ? " Staff filters include only records attributable to a stable employee ID; unattributed legacy records are excluded, not assigned by name." : "");
   const points = new Map<string, Point>();
   for (let date = f.from; date <= f.to; date = shiftDate(date, 1)) points.set(date, blank(date));
@@ -73,7 +76,7 @@ export function analytics(state: State, f: Filters, clock = new Date(), compare 
   }
   const hours = Array.from({ length: 24 }, (_, i) => blank(`${String(i).padStart(2, "0")}:00`));
   if (category("workload")) for (const t of tasks.filter(t => t.status === "to_pull" &&
-    teeInstant(t.date, t.teeTime) >= clock.getTime()))
+    teeInstant(t.date, t.teeTime, zone) >= clock.getTime()))
     hours[Number(t.teeTime.slice(0, 2))]!.demand++;
   const timeline = [...points.values()];
   const sum = (key: keyof Point) => timeline.reduce((n, p) => n + Number(p[key]), 0);
@@ -115,9 +118,9 @@ export function analytics(state: State, f: Filters, clock = new Date(), compare 
     const days = Math.round((Date.parse(f.to) - Date.parse(f.from)) / 86400000) + 1;
     const priorFrom = shiftDate(f.from, -days), priorTo = shiftDate(f.from, -1);
     if (since && eventDate(since) < priorFrom) {
-      const minutes = localMinutes(clock);
-      const priorCutoff = f.to === localDate(clock) ? teeInstant(priorTo,
-        `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`) +
+      const minutes = localMinutes(clock, zone);
+      const priorCutoff = f.to === today ? teeInstant(priorTo,
+        `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`, zone) +
         clock.getUTCSeconds() * 1000 + clock.getUTCMilliseconds() : undefined;
       const prior = analytics(state, { ...f, from: priorFrom, to: priorTo }, clock, false, priorCutoff);
       for (const m of metrics) if (["pulled", "returned", "cleaned", "racked", "compliance", "complaints"].includes(m.key))
@@ -131,20 +134,20 @@ export function analytics(state: State, f: Filters, clock = new Date(), compare 
     ...(category("imports") ? [`Retained import versions record ${sum("added")} additions, ${sum("moved")} moves and ${sum("cancelled")} cancellations in this range.`] : []),
     ...(!complete ? ["Historical coverage is limited. Missing past events are not evidence that no work occurred."] : []),
   ];
-  const honestTimeline: ResponsePoint[] = timeline.map(p => !since || p.label < eventDate(since) || p.label > localDate(clock) ? {
+  const honestTimeline: ResponsePoint[] = timeline.map(p => !since || p.label < eventDate(since) || p.label > today ? {
     ...p, pulled: null, staged: null, returned: null, cleaned: null, racked: null,
     compliant: null, overrides: null, unverified: null,
   } : p);
   for (const p of honestTimeline) {
     if (!category("incidents")) { p.openIncidents = null; continue; }
-    const end = Math.min(teeInstant(shiftDate(p.label, 1), "00:00") - 1, clock.getTime(), cutoff ?? Infinity);
-    if (p.label > localDate(clock) || p.label !== localDate(clock) && (!since || p.label < eventDate(since))) {
+    const end = Math.min(teeInstant(shiftDate(p.label, 1), "00:00", zone) - 1, clock.getTime(), cutoff ?? Infinity);
+    if (p.label > today || p.label !== today && (!since || p.label < eventDate(since))) {
       p.openIncidents = null; continue;
     }
     let open = 0, unknown = false;
     for (const r of state.reports.filter(r => Date.parse(r.reportedAt) <= end &&
       (!f.staffId || (reportHistory.get(r.id) || []).some(e => !e.from && e.staffId === f.staffId)))) {
-      if (p.label === localDate(clock) && cutoff === undefined) { if (!r.resolved) open++; continue; }
+      if (p.label === today && cutoff === undefined) { if (!r.resolved) open++; continue; }
       const changes = reportHistory.get(r.id) || [];
       const last = changes.filter(e => Date.parse(e.at) <= end).at(-1);
       if (last) { if (last.to === "open") open++; }
@@ -157,7 +160,7 @@ export function analytics(state: State, f: Filters, clock = new Date(), compare 
     metrics, timeline: honestTimeline, workload: hours.filter(p => p.demand > 0), insights,
     staff: state.staff.map(({ id, name }) => ({ id, name })) };
 }
-export function analyticsCsv(report: z.infer<typeof V.GetAnalyticsResponse>) {
+export function analyticsCsv(report: z.infer<typeof V.GetAnalyticsResponse>, regional: RegionalClock = DEFAULT_CLOCK) {
   const cell = (value: unknown) => {
     let text = value == null ? "Unavailable" : String(value);
     if (/^[\s]*[=+\-@\t\r]/.test(text)) text = `'${text}`;
@@ -165,13 +168,14 @@ export function analyticsCsv(report: z.infer<typeof V.GetAnalyticsResponse>) {
   };
   return [["Metric", "Value", "Unit", "Previous equivalent period", "Definition", "Coverage"],
     ...report.metrics.map(m => [m.label, m.value, m.unit, m.previous, m.definition, m.note || report.coverage]),
-    ["Generated at", report.generatedAt], ["From", report.from], ["To", report.to],
-    [], ["Daily series (Mountain local dates; unavailable history is not zero)"],
+    ["Time zone", regional.timeZone], ["Generated at", instantStamp(report.generatedAt, regional)],
+    ["From", calendarDate(report.from, regional)], ["To", calendarDate(report.to, regional)],
+    [], ["Daily series (club-local dates; unavailable history is not zero)"],
     ["Date", "Pulled", "Staged", "Returned", "Cleaned", "Racked", "Preceding cleaning", "Authorized overrides",
       "Unverified cleaning", "Misplaced reports created", "Complaints created", "Unresolved at day end / now", "Added", "Moved", "Cancelled"],
-    ...report.timeline.map(p => [p.label, p.pulled, p.staged, p.returned, p.cleaned, p.racked, p.compliant,
+    ...report.timeline.map(p => [calendarDate(p.label, regional), p.pulled, p.staged, p.returned, p.cleaned, p.racked, p.compliant,
       p.overrides, p.unverified, p.misplaced, p.complaints, p.openIncidents, p.added, p.moved, p.cancelled]),
-    [], ["Upcoming workload (Mountain Time; selected play dates)"], ["Hour", "Bags awaiting pulling"],
-    ...report.workload.map(p => [p.label, p.demand]),
+    [], ["Upcoming workload (club-local time; selected play dates)"], ["Hour", "Bags awaiting pulling"],
+    ...report.workload.map(p => [wallTime(p.label, regional), p.demand]),
   ].map(row => row.map(cell).join(",")).join("\r\n");
 }

@@ -5,11 +5,13 @@ import { assert } from "./operation-store";
 import { alertBoard } from "./operational-alerts";
 import { eligibleTask, localDate, shiftDate, teeInstant } from "./operational-evidence";
 import { lostAnswer } from "./lost-found";
+import { clubZone, regionalSettings } from "./regional-settings";
+import { instantStamp, wallTime } from "@workspace/club-regional";
 
 type Reply = z.infer<typeof V.GenerateBriefingResponse>;
 /** Local intent selection only. No prompt, member record or free text leaves this server. */
 export function assistantReply(ctx: Context, question?: string, clock = new Date()): Reply {
-  const state = ctx.state, board = alertBoard(state, clock), date = localDate(clock);
+  const state = ctx.state, zone = clubZone(state), board = alertBoard(state, clock), date = localDate(clock, zone);
   const management = !ctx.session.kiosk && ctx.actor?.role !== "staff" && (ctx.demo || !!ctx.clerkId);
   const tasks = state.tasks.filter(t => t.date === date && eligibleTask(state, t));
   const latest = state.imports.filter(v => v.date === date).at(-1);
@@ -33,7 +35,7 @@ export function assistantReply(ctx: Context, question?: string, clock = new Date
     else {
       const from = shiftDate(date, -6);
       const events = state.evidence?.events.filter(e => e.kind === "status" && e.to === "racked" &&
-        localDate(new Date(e.at)) >= from && localDate(new Date(e.at)) <= date && e.cleaning !== "cleaned") ?? [];
+        localDate(new Date(e.at), zone) >= from && localDate(new Date(e.at), zone) <= date && e.cleaning !== "cleaned") ?? [];
       answer = state.evidence ? `${events.length} recorded racking events in the last 7 local dates used an override or lack preceding cleaning evidence.` :
         "Historical cleaning-exception counts are unavailable: structured event collection has not started.";
       facts = [`${events.filter(e => e.cleaning === "override").length} authorized overrides; ${events.filter(e => e.cleaning === "unverified").length} unverified records.`, "Recorded evidence does not measure actual cleaning quality."];
@@ -41,16 +43,16 @@ export function assistantReply(ctx: Context, question?: string, clock = new Date
     }
   } else if (/chang|new booking|morning.*sheet/.test(q)) {
     answer = latest ? `The latest retained import has ${latest.added.length} additions, ${latest.moved.length} moves and ${latest.removed.length} cancellations (including non-stored-bag bookings).` : "No retained tee-sheet import exists for today.";
-    facts = latest ? [`Import version ${latest.version}; saved ${latest.importedAt}.`,
+    facts = latest ? [`Import version ${latest.version}; saved ${instantStamp(latest.importedAt, regionalSettings(state))}.`,
       `${latest.added.filter(a => !!a.bagId).length} additions are matched to stored bags; current pull eligibility is checked separately.`] : [];
     actions = [{ label: "Review tee sheet", href: "/tee-sheet" }];
   } else if (/busiest|busy|demand|window|workload/.test(q)) {
     const hours = new Map<string, number>();
-    for (const t of tasks.filter(t => t.status === "to_pull" && teeInstant(t.date, t.teeTime) >= clock.getTime())) {
+    for (const t of tasks.filter(t => t.status === "to_pull" && teeInstant(t.date, t.teeTime, zone) >= clock.getTime())) {
       const hour = t.teeTime.slice(0, 2); hours.set(hour, (hours.get(hour) || 0) + 1);
     }
     const best = [...hours.entries()].sort((a, b) => b[1] - a[1])[0];
-    answer = best ? `The busiest upcoming pull window is ${best[0]}:00–${String(Number(best[0]) + 1).padStart(2, "0")}:00 with ${best[1]} recorded bag tasks today.` :
+    answer = best ? `The busiest upcoming pull window is ${wallTime(`${best[0]}:00`, regionalSettings(state))}–${wallTime(`${String((Number(best[0]) + 1) % 24).padStart(2, "0")}:00`, regionalSettings(state))} with ${best[1]} recorded bag tasks today.` :
       "No upcoming timed pull demand is recorded today.";
     facts = ["Only eligible, non-cancelled future tee times still awaiting pulling are included. Overdue and range-only tasks are excluded from upcoming windows."];
   } else if (/ready|upcoming|tee time|approach/.test(q)) {
@@ -68,7 +70,7 @@ export function assistantReply(ctx: Context, question?: string, clock = new Date
     actions = [{ label: "Review today's pull list", href: "/pull-list" }, { label: "Locate a bag", href: "/bag-room-map" }];
   return { answer, facts, actions, mode: "rules", generatedAt: clock.toISOString(),
     coverage: `Rules-based, read-only answers from retained tasks, imports, reports and structured events. No external AI connection. ${
-      state.evidence ? `Structured history starts ${state.evidence.since}; earlier event statistics may be unavailable.` : "Structured historical evidence is not yet available."}` };
+      state.evidence ? `Structured history starts ${instantStamp(state.evidence.since, regionalSettings(state))}; earlier event statistics may be unavailable.` : "Structured historical evidence is not yet available."}` };
 }
 const buckets = new Map<string, { start: number; count: number }>();
 /** Shared server instance limiter; bounded keys, never logs confidential question text. */

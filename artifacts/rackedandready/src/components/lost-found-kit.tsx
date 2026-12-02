@@ -17,7 +17,8 @@ import { Label } from '@/components/ui/label';
 import { InlineError } from '@/components/kit';
 import { Panel, SectionTitle, BlockSkeleton } from '@/components/intel-kit';
 import { cn } from '@/lib/utils';
-import { errMsg, todayISO } from '@/lib/ops';
+import { errMsg } from '@/lib/ops';
+import { useRegional } from '@/hooks/use-regional';
 
 /* ---------- shared vocabulary ---------- */
 
@@ -56,16 +57,6 @@ export function StatusBadge({ status, className }: { status: LostStatus; classNa
       <span className={cn('h-1.5 w-1.5 rounded-full', m.dot)} /> {m.label}
     </span>
   );
-}
-
-export function fmtDay(iso: string) {
-  if (!iso) return '';
-  const d = new Date(`${iso.slice(0, 10)}T12:00:00`);
-  return d.toLocaleDateString([], { month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
-}
-export function fmtWhen(iso: string) {
-  if (!iso) return '';
-  return new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
 /** Invalidate everything Lost & Found touches, plus activity and analytics. */
@@ -175,10 +166,10 @@ type FormState = {
   memberId: string; storageLocation: string; notes: string;
 };
 
-function initial(item?: LostItem): FormState {
+function initial(today: string, item?: LostItem): FormState {
   return {
     category: item?.category ?? '', description: item?.description ?? '', locationFound: item?.locationFound ?? '',
-    dateFound: item?.dateFound ?? todayISO(), brand: item?.brand ?? '', colour: item?.colour ?? '',
+    dateFound: item?.dateFound ?? today, brand: item?.brand ?? '', colour: item?.colour ?? '',
     identifyingMarks: item?.identifyingMarks ?? '', cartNumber: item?.cartNumber ?? '', suspectedOwner: item?.suspectedOwner ?? '',
     memberId: item?.memberId ?? '', storageLocation: item?.storageLocation ?? '', notes: item?.notes ?? '',
   };
@@ -204,7 +195,8 @@ export function IntakeForm({
   onDone: (item: LostItem) => void; onCancel: () => void;
 }) {
   const editing = !!item;
-  const [f, setF] = useState<FormState>(() => initial(item));
+  const { todayISO } = useRegional();
+  const [f, setF] = useState<FormState>(() => initial(todayISO(), item));
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [kept, setKept] = useState<LostPhoto[]>(() => item?.photos ?? []);
   const [drafts, setDrafts] = useState<Draft[]>([]);

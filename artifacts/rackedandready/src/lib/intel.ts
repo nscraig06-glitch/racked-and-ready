@@ -54,13 +54,6 @@ export const VERIFY_LABEL: Record<string, string> = {
   away: 'Taken home by member',
 };
 
-export function stamp(iso?: string | null) {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-}
-
 export function normSlot(s: string) {
   return s.trim().toUpperCase();
 }

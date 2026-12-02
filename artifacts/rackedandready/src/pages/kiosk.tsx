@@ -9,7 +9,8 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { chime, invalidateAll, sortTasks, todayISO, prettyDate } from '@/lib/ops';
+import { chime, invalidateAll, sortTasks } from '@/lib/ops';
+import { useRegional } from '@/hooks/use-regional';
 import { EmptyState, ErrorPanel, InlineError, ListSkeleton, LogoMark } from '@/components/kit';
 import { TaskCard } from '@/components/task-card';
 import { CleaningReminder, useTaskOps } from '@/components/task-ops';
@@ -89,6 +90,7 @@ function PinPad({ value, onChange }: { value: string; onChange: (v: string) => v
 }
 
 export default function KioskPage() {
+  const { todayISO, prettyDate, instantTime } = useRegional();
   const ws = useWorkspace();
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -202,7 +204,7 @@ export default function KioskPage() {
         <LogoMark className="h-11 w-11 shrink-0" />
         <div className="min-w-0 flex-1">
           <div className="truncate font-display text-base font-extrabold sm:text-xl" title={`${w.clubName} backshop`}>{w.clubName} backshop</div>
-          <div className="text-sm text-sidebar-foreground/70">{prettyDate(date)} &middot; {new Date(now).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>
+          <div className="text-sm text-sidebar-foreground/70">{prettyDate(date)} &middot; {instantTime(now)}</div>
         </div>
         <Button variant="ghost" size="lg" className="h-12 w-12 shrink-0 px-0 text-sidebar-foreground hover:bg-sidebar-accent sm:w-auto sm:px-4" aria-label="Kiosk Home" onClick={() => { setTab('home'); setLostOpen(false); setQ(''); window.scrollTo({ top: 0, behavior: 'smooth' }); }} data-testid="button-kiosk-home"><Home /><span className="hidden sm:inline">Home</span></Button>
         <Button variant="ghost" className="h-12 w-12 shrink-0 px-0 text-sidebar-foreground sm:w-auto sm:px-4" aria-label="Supervisor exit" onClick={() => { setExitOpen(true); setPin(''); setExitStaff(supers[0]?.id ?? ''); }} data-testid="button-exit-kiosk">

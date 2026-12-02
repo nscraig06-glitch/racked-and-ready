@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:regional": "esbuild src/lib/regional-settings.test.ts --bundle --platform=node --format=cjs --external:pg --external:@clerk/express --outfile=/tmp/rr-regional-test.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-regional-test.cjs",
+    "test:regional-http": "esbuild src/lib/regional-settings-http.test.ts --bundle --platform=node --format=cjs --external:pg --outfile=/tmp/rr-regional-http.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-regional-http.cjs",
     "test:overview": "esbuild src/lib/operations-overview.test.ts --bundle --platform=node --format=cjs --external:pg --external:@clerk/express --outfile=/tmp/rr-overview-test.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-overview-test.cjs",
     "test:lost-found": "esbuild src/lib/lost-found.test.ts --bundle --platform=node --format=cjs --external:pg --external:@clerk/express --outfile=/tmp/rr-lost-found-test.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-lost-found-test.cjs",
     "test:lost-found-http": "esbuild src/lib/lost-found-http.test.ts --bundle --platform=node --format=cjs --external:pg --external:sharp --outfile=/tmp/rr-lost-found-http.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-lost-found-http.cjs",
@@ -20,6 +22,7 @@
     "test:reset-http": "esbuild src/lib/operations-reset-http.test.ts --bundle --platform=node --format=cjs --external:pg --outfile=/tmp/rr-reset-http-test.cjs && NODE_PATH=\"$PWD/node_modules:$PWD/../../lib/db/node_modules\" node /tmp/rr-reset-http-test.cjs"
   },
   "dependencies": {
+    "@workspace/club-regional": "workspace:*",
     "@clerk/express": "^2.1.87",
     "@clerk/shared": "^4.44.0",
     "@google-cloud/storage": "^7.22.0",

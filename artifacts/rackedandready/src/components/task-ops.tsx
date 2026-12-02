@@ -8,7 +8,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useWorkspace, isSupervisor } from '@/hooks/use-workspace';
-import { STATUS_META, STAGING_CHOICES, deviceKind, errMsg, fmtTime, invalidateAll } from '@/lib/ops';
+import { STATUS_META, STAGING_CHOICES, deviceKind, errMsg, invalidateAll } from '@/lib/ops';
+import { useRegional } from '@/hooks/use-regional';
 import { SlotTag, InlineError } from '@/components/kit';
 import { cn } from '@/lib/utils';
 
@@ -42,6 +43,7 @@ export function CleaningReminder({ compact }: { compact?: boolean }) {
 }
 
 export function TaskOpsProvider({ children }: { children: ReactNode }) {
+  const { fmtTime } = useRegional();
   const qc = useQueryClient();
   const { toast } = useToast();
   const { data: ws } = useWorkspace();

@@ -12,7 +12,8 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { CSV_HEADERS, downloadCsvTemplate, fmtStamp, fmtTime, invalidateAll, normalizeTime, parseDelimited } from '@/lib/ops';
+import { CSV_HEADERS, downloadCsvTemplate, invalidateAll, normalizeTime, parseDelimited } from '@/lib/ops';
+import { useRegional } from '@/hooks/use-regional';
 import { DateNav, EmptyState, ErrorPanel, InlineError, ListSkeleton, PageHeader, SlotTag } from '@/components/kit';
 import { useWorkspace, isSupervisor } from '@/hooks/use-workspace';
 import { AddAsMemberDialog, type AddMemberDetails } from '@/components/add-as-member-dialog';
@@ -51,6 +52,7 @@ function CsvGuide({ staffOnly = false }: { staffOnly?: boolean }) {
 }
 
 function Changes({ title, items, tone }: { title: string; items: ImportChange[]; tone: string }) {
+  const { fmtTime } = useRegional();
   if (!items.length) return null;
   return (
     <div className="rounded-2xl border bg-card p-3">
@@ -72,6 +74,7 @@ function Changes({ title, items, tone }: { title: string; items: ImportChange[];
 }
 
 function GuestChanges({ title, items }: { title: string; items: GuestChange[] }) {
+  const { fmtTime } = useRegional();
   if (!items.length) return null;
   return (
     <div className="rounded-2xl border border-dashed bg-muted/30 p-3">
@@ -329,6 +332,7 @@ function ManualFlow({ date, onDone }: { date: string; onDone: () => void }) {
 }
 
 function PreviewCommit({ date, source, baseRows, columnMapping, canAddMembers = false, onDone }: { date: string; source: ImportInputSource; baseRows: TeeRow[]; columnMapping?: Record<string, string>; canAddMembers?: boolean; onDone: () => void }) {
+  const { fmtTime } = useRegional();
   const qc = useQueryClient();
   const { toast } = useToast();
   const previewM = usePreviewImport();
@@ -528,6 +532,7 @@ function PreviewCommit({ date, source, baseRows, columnMapping, canAddMembers = 
 }
 
 function VersionHistory({ date }: { date: string }) {
+  const { fmtStamp } = useRegional();
   const imports = useGetImports({ date }, { query: { queryKey: getGetImportsQueryKey({ date }) } });
   if (imports.isLoading) return <ListSkeleton rows={3} />;
   if (imports.isError) return <ErrorPanel error={imports.error} onRetry={() => imports.refetch()} />;

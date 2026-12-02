@@ -1,4 +1,5 @@
 import type { Bag, State, Task } from "./operation-types";
+import { DEFAULT_CLOCK, dateParts } from "@workspace/club-regional";
 
 export const stagingLocations = ["Cart", "Push Cart", "On Rack"];
 export const isTakenHome = (bag: Bag) => bag.takenHome ?? bag.currentStatus === "taken_home";
@@ -41,15 +42,13 @@ export function currentBag(state: State, bag: Bag): Bag {
     currentStatus: status, currentLocation: status === "taken_home" ? "With member" :
       bag.currentLocation || (status === "racked" ? bag.slot : latest?.location || bag.slot) };
 }
-export function recentChange(task: Task, clock = new Date()): boolean {
+export function recentChange(task: Task, clock = new Date(), timeZone = DEFAULT_CLOCK.timeZone): boolean {
   if (!task.changedAt) return false;
   const elapsed = clock.getTime() - Date.parse(task.changedAt);
   if (elapsed >= 0 && elapsed <= 150 * 60000) return true;
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver",
-    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(clock);
-  const get = (key: string) => parts.find(p => p.type === key)!.value;
-  const date = `${get("year")}-${get("month")}-${get("day")}`;
-  const localNow = Date.parse(`${date}T${get("hour")}:${get("minute")}:00Z`);
+  const p = dateParts(clock, timeZone);
+  const date = `${p.year}-${p.month}-${p.day}`;
+  const localNow = Date.parse(`${date}T${p.hour}:${p.minute}:00Z`);
   return [task.teeTime, task.oldTeeTime].some(time => {
     if (!time) return false;
     const delta = (Date.parse(`${task.date}T${time}:00Z`) - localNow) / 60000;

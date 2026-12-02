@@ -21,6 +21,7 @@ export type Version = z.infer<typeof V.GetImportsResponse>[number] & {
   rows: Preview["rows"];
 };
 export type State = {
+  regional?: z.infer<typeof V.SaveSettingsBody>["regional"];
   lostFound?: LostStore;
   evidence?: Evidence;
   storageMap?: LayoutState;

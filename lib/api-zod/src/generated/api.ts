@@ -1334,6 +1334,29 @@ export const HealthCheckResponse = zod.object({
 
 export const getWorkspaceResponseAppearancePrimaryColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
 export const getWorkspaceResponseAppearanceAccentColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const getWorkspaceResponseRegionalAddressMax = 300;
+
+export const getWorkspaceResponseRegionalCityMax = 100;
+
+export const getWorkspaceResponseRegionalProvinceStateMax = 100;
+
+export const getWorkspaceResponseRegionalCountryMax = 100;
+
+export const getWorkspaceResponseRegionalTimeZoneMax = 100;
+
+export const getWorkspaceResponseRegionalCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const getWorkspaceResponseRegionalOperatingHoursItemDayMin = 0;
+export const getWorkspaceResponseRegionalOperatingHoursItemDayMax = 6;
+
+export const getWorkspaceResponseRegionalOperatingHoursItemOpensRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$|^$');
+export const getWorkspaceResponseRegionalOperatingHoursItemClosesRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$|^$');
+export const getWorkspaceResponseRegionalOperatingHoursMin = 7;
+export const getWorkspaceResponseRegionalOperatingHoursMax = 7;
+
+export const getWorkspaceResponseRegionalSeasonOpensMax = 10;
+
+export const getWorkspaceResponseRegionalSeasonClosesMax = 10;
+
 
 
 export const GetWorkspaceResponse = zod.object({
@@ -1359,7 +1382,26 @@ export const GetWorkspaceResponse = zod.object({
   "appearance": zod.object({
   "primaryColor": zod.string().regex(getWorkspaceResponseAppearancePrimaryColorRegExp),
   "accentColor": zod.string().regex(getWorkspaceResponseAppearanceAccentColorRegExp)
-}).optional()
+}).optional(),
+  "regional": zod.object({
+  "address": zod.string().max(getWorkspaceResponseRegionalAddressMax),
+  "city": zod.string().max(getWorkspaceResponseRegionalCityMax),
+  "provinceState": zod.string().max(getWorkspaceResponseRegionalProvinceStateMax),
+  "country": zod.string().max(getWorkspaceResponseRegionalCountryMax),
+  "timeZone": zod.string().min(1).max(getWorkspaceResponseRegionalTimeZoneMax),
+  "dateFormat": zod.enum(['DD/MM/YYYY', 'MM/DD/YYYY']),
+  "timeFormat": zod.enum(['12h', '24h']),
+  "currency": zod.string().regex(getWorkspaceResponseRegionalCurrencyRegExp),
+  "operatingHours": zod.array(zod.object({
+  "day": zod.int().min(getWorkspaceResponseRegionalOperatingHoursItemDayMin).max(getWorkspaceResponseRegionalOperatingHoursItemDayMax),
+  "closed": zod.boolean(),
+  "opens": zod.string().regex(getWorkspaceResponseRegionalOperatingHoursItemOpensRegExp),
+  "closes": zod.string().regex(getWorkspaceResponseRegionalOperatingHoursItemClosesRegExp)
+})).min(getWorkspaceResponseRegionalOperatingHoursMin).max(getWorkspaceResponseRegionalOperatingHoursMax),
+  "seasonOpens": zod.string().max(getWorkspaceResponseRegionalSeasonOpensMax),
+  "seasonCloses": zod.string().max(getWorkspaceResponseRegionalSeasonClosesMax),
+  "language": zod.enum(['en'])
+})
 })
 
 
@@ -1379,6 +1421,29 @@ export const CreateWorkspaceBody = zod.object({
 
 export const createWorkspaceResponseAppearancePrimaryColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
 export const createWorkspaceResponseAppearanceAccentColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const createWorkspaceResponseRegionalAddressMax = 300;
+
+export const createWorkspaceResponseRegionalCityMax = 100;
+
+export const createWorkspaceResponseRegionalProvinceStateMax = 100;
+
+export const createWorkspaceResponseRegionalCountryMax = 100;
+
+export const createWorkspaceResponseRegionalTimeZoneMax = 100;
+
+export const createWorkspaceResponseRegionalCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const createWorkspaceResponseRegionalOperatingHoursItemDayMin = 0;
+export const createWorkspaceResponseRegionalOperatingHoursItemDayMax = 6;
+
+export const createWorkspaceResponseRegionalOperatingHoursItemOpensRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$|^$');
+export const createWorkspaceResponseRegionalOperatingHoursItemClosesRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$|^$');
+export const createWorkspaceResponseRegionalOperatingHoursMin = 7;
+export const createWorkspaceResponseRegionalOperatingHoursMax = 7;
+
+export const createWorkspaceResponseRegionalSeasonOpensMax = 10;
+
+export const createWorkspaceResponseRegionalSeasonClosesMax = 10;
+
 
 
 export const CreateWorkspaceResponse = zod.object({
@@ -1404,7 +1469,26 @@ export const CreateWorkspaceResponse = zod.object({
   "appearance": zod.object({
   "primaryColor": zod.string().regex(createWorkspaceResponseAppearancePrimaryColorRegExp),
   "accentColor": zod.string().regex(createWorkspaceResponseAppearanceAccentColorRegExp)
-}).optional()
+}).optional(),
+  "regional": zod.object({
+  "address": zod.string().max(createWorkspaceResponseRegionalAddressMax),
+  "city": zod.string().max(createWorkspaceResponseRegionalCityMax),
+  "provinceState": zod.string().max(createWorkspaceResponseRegionalProvinceStateMax),
+  "country": zod.string().max(createWorkspaceResponseRegionalCountryMax),
+  "timeZone": zod.string().min(1).max(createWorkspaceResponseRegionalTimeZoneMax),
+  "dateFormat": zod.enum(['DD/MM/YYYY', 'MM/DD/YYYY']),
+  "timeFormat": zod.enum(['12h', '24h']),
+  "currency": zod.string().regex(createWorkspaceResponseRegionalCurrencyRegExp),
+  "operatingHours": zod.array(zod.object({
+  "day": zod.int().min(createWorkspaceResponseRegionalOperatingHoursItemDayMin).max(createWorkspaceResponseRegionalOperatingHoursItemDayMax),
+  "closed": zod.boolean(),
+  "opens": zod.string().regex(createWorkspaceResponseRegionalOperatingHoursItemOpensRegExp),
+  "closes": zod.string().regex(createWorkspaceResponseRegionalOperatingHoursItemClosesRegExp)
+})).min(createWorkspaceResponseRegionalOperatingHoursMin).max(createWorkspaceResponseRegionalOperatingHoursMax),
+  "seasonOpens": zod.string().max(createWorkspaceResponseRegionalSeasonOpensMax),
+  "seasonCloses": zod.string().max(createWorkspaceResponseRegionalSeasonClosesMax),
+  "language": zod.enum(['en'])
+})
 })
 
 
@@ -1881,6 +1965,29 @@ export const ManageShiftBody = zod.object({
 
 export const manageShiftResponseAppearancePrimaryColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
 export const manageShiftResponseAppearanceAccentColorRegExp = new RegExp('^#[0-9a-fA-F]{6}$');
+export const manageShiftResponseRegionalAddressMax = 300;
+
+export const manageShiftResponseRegionalCityMax = 100;
+
+export const manageShiftResponseRegionalProvinceStateMax = 100;
+
+export const manageShiftResponseRegionalCountryMax = 100;
+
+export const manageShiftResponseRegionalTimeZoneMax = 100;
+
+export const manageShiftResponseRegionalCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const manageShiftResponseRegionalOperatingHoursItemDayMin = 0;
+export const manageShiftResponseRegionalOperatingHoursItemDayMax = 6;
+
+export const manageShiftResponseRegionalOperatingHoursItemOpensRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$|^$');
+export const manageShiftResponseRegionalOperatingHoursItemClosesRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$|^$');
+export const manageShiftResponseRegionalOperatingHoursMin = 7;
+export const manageShiftResponseRegionalOperatingHoursMax = 7;
+
+export const manageShiftResponseRegionalSeasonOpensMax = 10;
+
+export const manageShiftResponseRegionalSeasonClosesMax = 10;
+
 
 
 export const ManageShiftResponse = zod.object({
@@ -1906,7 +2013,26 @@ export const ManageShiftResponse = zod.object({
   "appearance": zod.object({
   "primaryColor": zod.string().regex(manageShiftResponseAppearancePrimaryColorRegExp),
   "accentColor": zod.string().regex(manageShiftResponseAppearanceAccentColorRegExp)
-}).optional()
+}).optional(),
+  "regional": zod.object({
+  "address": zod.string().max(manageShiftResponseRegionalAddressMax),
+  "city": zod.string().max(manageShiftResponseRegionalCityMax),
+  "provinceState": zod.string().max(manageShiftResponseRegionalProvinceStateMax),
+  "country": zod.string().max(manageShiftResponseRegionalCountryMax),
+  "timeZone": zod.string().min(1).max(manageShiftResponseRegionalTimeZoneMax),
+  "dateFormat": zod.enum(['DD/MM/YYYY', 'MM/DD/YYYY']),
+  "timeFormat": zod.enum(['12h', '24h']),
+  "currency": zod.string().regex(manageShiftResponseRegionalCurrencyRegExp),
+  "operatingHours": zod.array(zod.object({
+  "day": zod.int().min(manageShiftResponseRegionalOperatingHoursItemDayMin).max(manageShiftResponseRegionalOperatingHoursItemDayMax),
+  "closed": zod.boolean(),
+  "opens": zod.string().regex(manageShiftResponseRegionalOperatingHoursItemOpensRegExp),
+  "closes": zod.string().regex(manageShiftResponseRegionalOperatingHoursItemClosesRegExp)
+})).min(manageShiftResponseRegionalOperatingHoursMin).max(manageShiftResponseRegionalOperatingHoursMax),
+  "seasonOpens": zod.string().max(manageShiftResponseRegionalSeasonOpensMax),
+  "seasonCloses": zod.string().max(manageShiftResponseRegionalSeasonClosesMax),
+  "language": zod.enum(['en'])
+})
 })
 
 
@@ -1929,13 +2055,55 @@ export const SaveAppearanceResponse = zod.object({
 
 export const saveSettingsBodyAccessCodeMin = 6;
 
+export const saveSettingsBodyRegionalAddressMax = 300;
+
+export const saveSettingsBodyRegionalCityMax = 100;
+
+export const saveSettingsBodyRegionalProvinceStateMax = 100;
+
+export const saveSettingsBodyRegionalCountryMax = 100;
+
+export const saveSettingsBodyRegionalTimeZoneMax = 100;
+
+export const saveSettingsBodyRegionalCurrencyRegExp = new RegExp('^[A-Z]{3}$');
+export const saveSettingsBodyRegionalOperatingHoursItemDayMin = 0;
+export const saveSettingsBodyRegionalOperatingHoursItemDayMax = 6;
+
+export const saveSettingsBodyRegionalOperatingHoursItemOpensRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$|^$');
+export const saveSettingsBodyRegionalOperatingHoursItemClosesRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$|^$');
+export const saveSettingsBodyRegionalOperatingHoursMin = 7;
+export const saveSettingsBodyRegionalOperatingHoursMax = 7;
+
+export const saveSettingsBodyRegionalSeasonOpensMax = 10;
+
+export const saveSettingsBodyRegionalSeasonClosesMax = 10;
+
 
 
 export const SaveSettingsBody = zod.object({
   "clubName": zod.string().min(1).optional(),
   "cleaningStandard": zod.string().min(1).optional(),
   "pinEveryAction": zod.boolean().optional(),
-  "accessCode": zod.string().min(saveSettingsBodyAccessCodeMin).optional()
+  "accessCode": zod.string().min(saveSettingsBodyAccessCodeMin).optional(),
+  "regional": zod.object({
+  "address": zod.string().max(saveSettingsBodyRegionalAddressMax),
+  "city": zod.string().max(saveSettingsBodyRegionalCityMax),
+  "provinceState": zod.string().max(saveSettingsBodyRegionalProvinceStateMax),
+  "country": zod.string().max(saveSettingsBodyRegionalCountryMax),
+  "timeZone": zod.string().min(1).max(saveSettingsBodyRegionalTimeZoneMax),
+  "dateFormat": zod.enum(['DD/MM/YYYY', 'MM/DD/YYYY']),
+  "timeFormat": zod.enum(['12h', '24h']),
+  "currency": zod.string().regex(saveSettingsBodyRegionalCurrencyRegExp),
+  "operatingHours": zod.array(zod.object({
+  "day": zod.int().min(saveSettingsBodyRegionalOperatingHoursItemDayMin).max(saveSettingsBodyRegionalOperatingHoursItemDayMax),
+  "closed": zod.boolean(),
+  "opens": zod.string().regex(saveSettingsBodyRegionalOperatingHoursItemOpensRegExp),
+  "closes": zod.string().regex(saveSettingsBodyRegionalOperatingHoursItemClosesRegExp)
+})).min(saveSettingsBodyRegionalOperatingHoursMin).max(saveSettingsBodyRegionalOperatingHoursMax),
+  "seasonOpens": zod.string().max(saveSettingsBodyRegionalSeasonOpensMax),
+  "seasonCloses": zod.string().max(saveSettingsBodyRegionalSeasonClosesMax),
+  "language": zod.enum(['en'])
+}).optional()
 })
 
 export const SaveSettingsResponse = zod.object({

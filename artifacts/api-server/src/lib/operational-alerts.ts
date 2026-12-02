@@ -3,6 +3,8 @@ import type * as V from "@workspace/api-zod";
 import type { State } from "./operation-types";
 import { eligibleTask, localDate, minutesOf, shiftDate, teeInstant } from "./operational-evidence";
 import { isTakenHome } from "./bag-workflow";
+import { clubZone, regionalSettings } from "./regional-settings";
+import { wallTime } from "@workspace/club-regional";
 
 export type Alert = z.infer<typeof V.GetOperationalAlertsResponse>["active"][number];
 export type IntelligenceState = {
@@ -18,7 +20,8 @@ export const alertRules = [
   "Acknowledgement records awareness only. Resolution follows the underlying workflow; recorded status is not proof of physical location.",
 ];
 export function evaluateAlerts(state: State, clock = new Date()): Alert[] {
-  const date = localDate(clock);
+  const zone = clubZone(state), date = localDate(clock, zone);
+  const time = (value: string) => wallTime(value, regionalSettings(state));
   const threshold = state.intelligence?.warningMinutes ?? 30;
   const alerts: Alert[] = [];
   function add(id: string, category: string, priority: Alert["priority"], title: string, explanation: string,
@@ -33,18 +36,18 @@ export function evaluateAlerts(state: State, clock = new Date()): Alert[] {
     const href = `/pull-list?date=${t.date}&bagId=${encodeURIComponent(t.bagId)}&q=${encodeURIComponent(t.slot)}`;
     const cleaningHref = `/cleaning?date=${t.date}&bagId=${encodeURIComponent(t.bagId)}&q=${encodeURIComponent(t.slot)}`;
     if (eligibleTask(state, t) && t.status === "to_pull") {
-      const delta = Math.ceil((teeInstant(t.date, t.teeTime) - clock.getTime()) / 60000);
+      const delta = Math.ceil((teeInstant(t.date, t.teeTime, zone) - clock.getTime()) / 60000);
       if (Number.isFinite(delta) && delta <= threshold)
         add(`risk:${t.id}`, "tee_risk", delta <= 10 ? "critical" : "high", "Upcoming pull needs attention",
-          `${t.teeTime} tee time · ${delta < 0 ? `${-delta} minutes overdue` : `${delta} minutes away`}. Not yet marked Pulled; this does not mean the bag is missing.`,
+          `${time(t.teeTime)} tee time · ${delta < 0 ? `${-delta} minutes overdue` : `${delta} minutes away`}. Not yet marked Pulled; this does not mean the bag is missing.`,
           t.bagId, t.changedAt || t.updatedAt, "Open pull task", href);
       if (t.date === date && t.flags.includes("new"))
         add(`new:${t.id}:${t.changedAt || t.updatedAt}`, "new_booking", "medium", "New booking awaiting pulling",
-          `Matched stored-bag booking at ${t.teeTime || "an unspecified time"}.`, t.bagId, t.changedAt || t.updatedAt, "Review new pull", href);
+          `Matched stored-bag booking at ${t.teeTime ? time(t.teeTime) : "an unspecified time"}.`, t.bagId, t.changedAt || t.updatedAt, "Review new pull", href);
       if (t.date === date && t.flags.includes("time_changed")) {
         const earlier = minutesOf(t.teeTime) < minutesOf(t.oldTeeTime || "");
         add(`move:${t.id}:${t.changedAt || t.updatedAt}`, "time_change", earlier && delta <= threshold ? "high" : "medium", "Tee time changed",
-          `Moved from ${t.oldTeeTime || "unknown"} to ${t.teeTime}. ${earlier ? "The new booking is earlier." : "Review the updated preparation time."}`,
+          `Moved from ${t.oldTeeTime ? time(t.oldTeeTime) : "unknown"} to ${time(t.teeTime)}. ${earlier ? "The new booking is earlier." : "Review the updated preparation time."}`,
           t.bagId, t.changedAt || t.updatedAt, "Review changed pull", href);
       }
     }

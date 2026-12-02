@@ -12,12 +12,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { fmtStamp, invalidateAll } from '@/lib/ops';
+import { invalidateAll } from '@/lib/ops';
+import { useRegional } from '@/hooks/use-regional';
 import { ErrorPanel, InlineError, ListSkeleton, PageHeader } from '@/components/kit';
 import { useWorkspace, isSupervisor } from '@/hooks/use-workspace';
 import { AppearanceSettings } from '@/components/appearance-settings';
+import { RegionalSettingsSection } from '@/components/regional-settings';
 
 export default function SettingsPage() {
+  const { fmtStamp } = useRegional();
   const ws = useWorkspace();
   const qc = useQueryClient();
   const { toast } = useToast();
@@ -41,7 +44,7 @@ export default function SettingsPage() {
   const loaded = !!ws.data;
   // /settings?section=appearance|staff|reset scrolls the matching section into view.
   useEffect(() => {
-    if (!loaded || (section !== 'appearance' && section !== 'staff' && section !== 'reset')) return;
+    if (!loaded || (section !== 'appearance' && section !== 'regional' && section !== 'staff' && section !== 'reset')) return;
     const t = setTimeout(() => document.getElementById(`settings-${section}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
     return () => clearTimeout(t);
   }, [section, loaded]);
@@ -88,6 +91,10 @@ export default function SettingsPage() {
         <div className="md:col-span-2"><InlineError error={settings.error} /></div>
         <Button className="md:w-fit" disabled={!canEdit || settings.isPending || (!!code && code.trim().length < 6)} onClick={saveClub} data-testid="button-save-settings">{settings.isPending ? 'Saving...' : 'Save club settings'}</Button>
       </section>
+
+      <div id="settings-regional" className="scroll-mt-20">
+        <RegionalSettingsSection regional={w.regional} canEdit={canEdit} />
+      </div>
 
       <div id="settings-appearance" className="scroll-mt-20">
         <AppearanceSettings appearance={w.appearance} canEdit={canBrand} />

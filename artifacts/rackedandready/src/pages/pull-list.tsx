@@ -8,7 +8,8 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
-import { STATUS_META, STATUS_ORDER, chime, fmtStamp, fmtTime, groupGuestsByTime, groupTasksBySlot, groupTasksWithGuests, invalidateAll, minutesOf, nowMinutes, sortTasks, todayISO, type GuestTeeRow } from '@/lib/ops';
+import { STATUS_META, STATUS_ORDER, chime, invalidateAll, minutesOf, sortTasks, type GuestTeeRow } from '@/lib/ops';
+import { useRegional } from '@/hooks/use-regional';
 import { DateNav, EmptyState, ErrorPanel, ListSkeleton, PageHeader, Stat } from '@/components/kit';
 import { TaskCard } from '@/components/task-card';
 import { useTaskOps } from '@/components/task-ops';
@@ -40,12 +41,14 @@ function readEodFirst(): boolean {
 }
 
 export function useDateParam() {
+  const { todayISO } = useRegional();
   const [date, setDate] = useState(() => sessionStorage.getItem('rr-date') || todayISO());
   useEffect(() => sessionStorage.setItem('rr-date', date), [date]);
   return [date, setDate] as const;
 }
 
 function GuestLine({ guest, canAddMember, onAdd }: { guest: GuestTeeRow; canAddMember: boolean; onAdd: () => void }) {
+  const { fmtTime } = useRegional();
   return (
     <div className="flex min-h-14 flex-wrap items-center gap-3 rounded-xl border border-dashed bg-muted/30 px-3 py-2 text-muted-foreground" data-testid={`row-guest-${guest.id}`}>
       <span className="w-16 shrink-0 text-center font-mono text-base font-semibold">{fmtTime(guest.teeTime)}</span>
@@ -57,6 +60,7 @@ function GuestLine({ guest, canAddMember, onAdd }: { guest: GuestTeeRow; canAddM
 }
 
 export default function PullListPage() {
+  const { fmtStamp, groupGuestsByTime, groupTasksBySlot, groupTasksWithGuests, nowMinutes } = useRegional();
   const [date, setDate] = useDateParam();
   const search = useSearch();
   const board = useGetBoard({ date }, { query: { queryKey: getGetBoardQueryKey({ date }), refetchInterval: 5000 } });
@@ -141,7 +145,7 @@ export default function PullListPage() {
       }
       return true;
     });
-  }, [tasks, q, status, next2h, showRacked, previousOnly]);
+  }, [tasks, q, status, next2h, showRacked, previousOnly, nowMinutes]);
   const visibleGuests = useMemo(() => {
     if (previousOnly || status !== 'all' && status !== 'to_pull') return [];
     const s = q.trim().toLowerCase();
@@ -154,13 +158,13 @@ export default function PullListPage() {
       }
       return true;
     });
-  }, [board.data?.guests, q, status, next2h, previousOnly]);
-  const groups = useMemo(() => groupTasksWithGuests(visible, visibleGuests, eodFirst), [visible, visibleGuests, eodFirst]);
-  const guestTimeGroups = useMemo(() => groupGuestsByTime(visibleGuests, eodFirst), [visibleGuests, eodFirst]);
+  }, [board.data?.guests, q, status, next2h, previousOnly, nowMinutes]);
+  const groups = useMemo(() => groupTasksWithGuests(visible, visibleGuests, eodFirst), [visible, visibleGuests, eodFirst, groupTasksWithGuests]);
+  const guestTimeGroups = useMemo(() => groupGuestsByTime(visibleGuests, eodFirst), [visibleGuests, eodFirst, groupGuestsByTime]);
   const slotSections = useMemo(() => {
     if (status !== 'to_pull' || pullSort === 'tee-time') return null;
     return groupTasksBySlot(visible, pullSort, eodFirst);
-  }, [visible, eodFirst, pullSort, status]);
+  }, [visible, eodFirst, pullSort, status, groupTasksBySlot]);
 
   const selected = (tasks ?? []).filter((t) => sel.has(t.id));
   const toggle = (id: string, v: boolean) =>

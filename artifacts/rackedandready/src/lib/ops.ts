@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { BagStatus, BagTask } from '@workspace/api-client-react';
+import { DEFAULT_CLOCK, calendarDate, instantStamp, localDate, localMinutes, wallTime, type RegionalClock } from '@workspace/club-regional';
 
 export const STATUS_ORDER: BagStatus[] = ['to_pull', 'pulled', 'staged', 'on_course', 'returned', 'cleaned', 'racked', 'taken_home'];
 /** Statuses a card can step back to (taken_home is reached only from return controls). */
@@ -64,7 +65,7 @@ export function matchRegistryBag<T extends RegistryBagCandidate>(
 export type TaskGroup = { key: string; kind: 'pinned' | 'tee' | 'range'; label: string; time?: string; tasks: BagTask[] };
 
 /** Pinned requests first, then tee-time groups (reversible for EOD), then Range Only. No size cap. */
-export function groupTasks(tasks: BagTask[], eodFirst = false): TaskGroup[] {
+export function groupTasks(tasks: BagTask[], eodFirst = false, regional: RegionalClock = DEFAULT_CLOCK): TaskGroup[] {
   const pinned = tasks.filter(isPinned).sort((a, b) => minutesOf(a.teeTime) - minutesOf(b.teeTime));
   const range = tasks.filter((t) => !isPinned(t) && t.source === 'range_only').sort((a, b) => a.name.localeCompare(b.name));
   const rest = tasks.filter((t) => !isPinned(t) && t.source !== 'range_only');
@@ -79,7 +80,7 @@ export function groupTasks(tasks: BagTask[], eodFirst = false): TaskGroup[] {
   if (pinned.length) out.push({ key: 'pinned', kind: 'pinned', label: 'Requested now', tasks: pinned });
   for (const k of keys) {
     const list = byTime.get(k)!.sort((a, b) => a.name.localeCompare(b.name));
-    out.push({ key: `tee-${k}`, kind: 'tee', time: k, label: k ? `${fmtTime(k)} foursome` : 'No tee time', tasks: list });
+    out.push({ key: `tee-${k}`, kind: 'tee', time: k, label: k ? `${fmtTime(k, regional)} foursome` : 'No tee time', tasks: list });
   }
   if (range.length) out.push({ key: 'range', kind: 'range', label: 'Range only', tasks: range });
   return out;
@@ -89,23 +90,23 @@ export type GuestTeeRow = { id: string; name: string; date: string; teeTime: str
 export type GuestTimeGroup = { key: string; label: string; time: string; guests: GuestTeeRow[] };
 export type TaskGroupWithGuests = TaskGroup & { guests: GuestTeeRow[] };
 
-export function groupGuestsByTime(guests: GuestTeeRow[], latestFirst = false): GuestTimeGroup[] {
+export function groupGuestsByTime(guests: GuestTeeRow[], latestFirst = false, regional: RegionalClock = DEFAULT_CLOCK): GuestTimeGroup[] {
   const byTime = new Map<string, GuestTeeRow[]>();
   for (const guest of guests) byTime.set(guest.teeTime || '', [...(byTime.get(guest.teeTime || '') ?? []), guest]);
   const times = [...byTime.keys()].sort((a, b) => minutesOf(a) - minutesOf(b) || a.localeCompare(b));
   if (latestFirst) times.reverse();
   return times.map((time, i) => ({
     key: `guest-time-${i}`,
-    label: time ? `${fmtTime(time)} foursome` : 'No tee time',
+    label: time ? `${fmtTime(time, regional)} foursome` : 'No tee time',
     time,
     guests: byTime.get(time)!.slice().sort((a, b) => a.name.localeCompare(b.name)),
   }));
 }
 
 export function groupTasksWithGuests(
-  tasks: BagTask[], guests: GuestTeeRow[], latestFirst = false,
+  tasks: BagTask[], guests: GuestTeeRow[], latestFirst = false, regional: RegionalClock = DEFAULT_CLOCK,
 ): TaskGroupWithGuests[] {
-  const taskGroups = groupTasks(tasks, latestFirst);
+  const taskGroups = groupTasks(tasks, latestFirst, regional);
   const pinned = taskGroups.filter(group => group.kind === 'pinned').map(group => ({ ...group, guests: [] }));
   const range = taskGroups.filter(group => group.kind === 'range').map(group => ({ ...group, guests: [] }));
   const teeGroups = new Map<string, BagTask[]>();
@@ -123,7 +124,7 @@ export function groupTasksWithGuests(
       key: `tee-${time || 'none'}-${i}`,
       kind: 'tee' as const,
       time,
-      label: time ? `${fmtTime(time)} foursome` : 'No tee time',
+      label: time ? `${fmtTime(time, regional)} foursome` : 'No tee time',
       tasks: teeGroups.get(time) ?? [],
       guests: (guestsByTime.get(time) ?? []).slice().sort((a, b) => a.name.localeCompare(b.name)),
     })),
@@ -144,6 +145,7 @@ export function groupTasksBySlot(
   tasks: BagTask[],
   first: 'numbered' | 'lettered',
   latestFirst = false,
+  regional: RegionalClock = DEFAULT_CLOCK,
 ): SlotTaskSection[] {
   const buildSection = (
     key: SlotTaskSection['key'],
@@ -168,7 +170,7 @@ export function groupTasksBySlot(
         ...(pinned.length ? [{ key: `${key}-pinned`, label: 'Requested now', kind: 'pinned' as const, tasks: pinned }] : []),
         ...teeTimes.map((time, index) => ({
           key: `${key}-tee-${index}`,
-          label: time ? `${fmtTime(time)} foursome` : 'No tee time',
+          label: time ? `${fmtTime(time, regional)} foursome` : 'No tee time',
           kind: 'tee' as const,
           tasks: byTime.get(time)!.sort((a, b) => a.name.localeCompare(b.name)),
         })),
@@ -229,37 +231,26 @@ export const HEADER_ALIASES: Record<'playerName' | 'teeTime' | 'memberNumber' | 
   slot: ['slot', 'stall', 'bag_number', 'bag_no', 'bag', 'storage', 'rack', 'locker'],
 };
 
-export function todayISO(): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+export function todayISO(regional: RegionalClock = DEFAULT_CLOCK): string {
+  return localDate(new Date(), regional.timeZone);
 }
 
 export function shiftDate(iso: string, days: number): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  const dt = new Date(y, m - 1, d + days);
-  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  const dt = new Date(`${iso}T12:00:00Z`);
+  dt.setUTCDate(dt.getUTCDate() + days);
+  return dt.toISOString().slice(0, 10);
 }
 
-export function prettyDate(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  if (!y) return iso;
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+export function prettyDate(iso: string, regional: RegionalClock = DEFAULT_CLOCK): string {
+  return calendarDate(iso, regional);
 }
 
-export function fmtTime(t: string): string {
-  if (!t) return '--:--';
-  const m = /^(\d{1,2}):(\d{2})/.exec(t);
-  if (!m) return t;
-  let h = Number(m[1]);
-  const ap = h >= 12 ? 'p' : 'a';
-  h = h % 12 || 12;
-  return `${h}:${m[2]}${ap}`;
+export function fmtTime(t: string, regional: RegionalClock = DEFAULT_CLOCK): string {
+  return wallTime(t, regional);
 }
 
-export function fmtStamp(s: string): string {
-  if (!s) return '';
-  const d = new Date(s);
-  if (isNaN(d.getTime())) return s;
-  return d.toLocaleString(undefined, { timeZone: 'America/Denver', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+export function fmtStamp(s: string, regional: RegionalClock = DEFAULT_CLOCK): string {
+  return instantStamp(s, regional);
 }
 
 export function minutesOf(t: string): number {
@@ -267,9 +258,8 @@ export function minutesOf(t: string): number {
   return m ? Number(m[1]) * 60 + Number(m[2]) : 9999;
 }
 
-export function nowMinutes(): number {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Denver', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).split(':');
-  return Number(parts[0]) * 60 + Number(parts[1]);
+export function nowMinutes(regional: RegionalClock = DEFAULT_CLOCK): number {
+  return localMinutes(new Date(), regional.timeZone);
 }
 
 export function sortTasks(tasks: BagTask[]): BagTask[] {

@@ -6,6 +6,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { AppearanceInput } from './appearanceInput';
+import type { RegionalSettings } from './regionalSettings';
 import type { Role } from './role';
 import type { Staff } from './staff';
 import type { WorkspaceColumnMapping } from './workspaceColumnMapping';
@@ -23,4 +24,5 @@ export interface Workspace {
   pinEveryAction: boolean;
   columnMapping: WorkspaceColumnMapping;
   appearance?: AppearanceInput;
+  regional: RegionalSettings;
 }

@@ -7,12 +7,13 @@ import { localDate, teeInstant } from "./operational-evidence";
 import { alertBoard } from "./operational-alerts";
 import { assistantReply } from "./racked-assistant";
 import { analytics } from "./club-analytics";
+import { clubZone } from "./regional-settings";
 
 /** A bounded, read-only projection: no domain records, sessions or PIN counters change. */
 export function operationsOverview(ctx: Context, clock = new Date()): z.infer<typeof V.GetOverviewResponse> {
   readAccess(ctx);
   assert(!ctx.session.kiosk, "The operational overview is unavailable in kiosk mode.", 403);
-  const { state } = ctx, date = localDate(clock);
+  const { state } = ctx, zone = clubZone(state), date = localDate(clock, zone);
   const canManage = !!ctx.actor?.active && ctx.actor.role !== "staff" && (ctx.demo || !!ctx.clerkId);
   const canAdmin = canManage && ctx.actor?.role === "admin";
   const activeBags = new Map(state.bags.filter(b => b.active && !isTakenHome(b)).map(b => [b.id, b]));
@@ -22,7 +23,7 @@ export function operationsOverview(ctx: Context, clock = new Date()): z.infer<ty
   type Person = { stored: boolean; pending: boolean; guest: boolean };
   const schedule = new Map<string, Map<string, Person>>();
   const add = (time: string, id: string, person: Person) => {
-    if (!(teeInstant(date, time) >= clock.getTime())) return;
+    if (!(teeInstant(date, time, zone) >= clock.getTime())) return;
     let group = schedule.get(time);
     if (!group) { group = new Map(); schedule.set(time, group); }
     group.set(id, person);
@@ -75,6 +76,6 @@ export function operationsOverview(ctx: Context, clock = new Date()): z.infer<ty
     briefing: assistantReply(ctx, undefined, clock),
     alerts: alerts.slice(0, 6), upcoming: upcoming.slice(0, 6), upcomingTotal: upcoming.length,
     ...(management ? { management } : {}),
-    coverage: "Mountain Time. Pull, pulled and racked counts use today's retained eligible task states, not historical completion totals. Awaiting cleaning includes active returned bags carried over from other dates. Open issues are currently unresolved reports. Upcoming tee times combine the latest accepted tee sheet with timed manual/request tasks; range-only requests are excluded. Missing history is never inferred.",
+    coverage: `${zone}. Pull, pulled and racked counts use today's retained eligible task states, not historical completion totals. Awaiting cleaning includes active returned bags carried over from other dates. Open issues are currently unresolved reports. Upcoming tee times combine the latest accepted tee sheet with timed manual/request tasks; range-only requests are excluded. Missing history is never inferred.`,
   };
 }

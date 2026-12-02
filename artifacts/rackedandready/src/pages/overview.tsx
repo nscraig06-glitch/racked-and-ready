@@ -4,15 +4,15 @@ import { useGetOverview, getGetOverviewQueryKey, type OperationalAlert, type Ana
 import { ClipboardList, Sparkles, Map as MapIcon, PackageSearch, Flag, Send, ArrowRight, Radar, BarChart3, Users, CircleAlert, CheckCircle2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { fmtStamp, prettyDate } from '@/lib/ops';
+import { useRegional } from '@/hooks/use-regional';
 import { PRIORITY_META, safeHref } from '@/lib/intel';
 import { ErrorPanel, PageHeader } from '@/components/kit';
 import { BlockSkeleton } from '@/components/intel-kit';
 import { RequestBagDialog } from '@/components/request-bag';
 import { ReportDialog } from '@/pages/reports';
 
-function greeting(d = new Date()) {
-  const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', hour: 'numeric', hourCycle: 'h23' }).format(d));
+function greeting(minutes: number) {
+  const h = Math.floor(minutes / 60);
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }
 
@@ -77,6 +77,7 @@ function QuickAction({ icon: Icon, label, href, testId }: { icon: typeof Clipboa
 }
 
 export default function OverviewPage() {
+  const { fmtStamp, fmtTime, prettyDate, nowMinutes } = useRegional();
   const ov = useGetOverview({ query: { queryKey: getGetOverviewQueryKey(), refetchInterval: 15000 } });
 
   if (ov.isLoading)
@@ -99,7 +100,7 @@ export default function OverviewPage() {
     <div className="mx-auto max-w-6xl space-y-6" data-testid="page-overview">
       <PageHeader
         kicker={`${d.clubName} · ${prettyDate(d.date)}`}
-        title={`${greeting()}. Here is today's backshop.`}
+        title={`${greeting(nowMinutes())}. Here is today's backshop.`}
         description={<span className="text-sm">Updated {fmtStamp(d.generatedAt)}. Refreshes every 15 seconds.</span>}
       >
         <RequestBagDialog date={d.date} trigger={<Button data-testid="button-overview-request"><Send /> Request a bag</Button>} />
@@ -162,7 +163,7 @@ export default function OverviewPage() {
               <ol className="px-5 py-2">
                 {d.upcoming.map((u, i) => (
                   <li key={`${u.teeTime}-${i}`} className="relative grid grid-cols-[4.5rem_1fr_auto] items-center gap-3 py-2.5" data-testid={`row-upcoming-${i}`}>
-                    <span className="font-mono text-base font-semibold tabular-nums">{u.teeTime}</span>
+                    <span className="font-mono text-base font-semibold tabular-nums">{fmtTime(u.teeTime)}</span>
                     <div className="min-w-0 text-sm">
                       <span className="font-medium">{u.players} player{u.players === 1 ? '' : 's'}</span>
                       <span className="text-muted-foreground"> · {u.storedBags} registered bag{u.storedBags === 1 ? '' : 's'}{u.guestPlayers > 0 && ` · ${u.guestPlayers} guest${u.guestPlayers === 1 ? '' : 's'}`}</span>

@@ -10,12 +10,14 @@ import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { fmtStamp, invalidateAll, prettyDate, todayISO } from '@/lib/ops';
+import { invalidateAll } from '@/lib/ops';
+import { useRegional } from '@/hooks/use-regional';
 import { EmptyState, ErrorPanel, InlineError, ListSkeleton, PageHeader, SlotTag } from '@/components/kit';
 import { BagPicker } from '@/components/request-bag';
 import { isSupervisor, useWorkspace } from '@/hooks/use-workspace';
 
 export default function ReportsPage() {
+  const { fmtStamp, prettyDate } = useRegional();
   const reports = useGetReports({ query: { queryKey: getGetReportsQueryKey(), refetchInterval: 15000 } });
   const save = useSaveReport();
   const qc = useQueryClient();
@@ -121,6 +123,7 @@ export function ReportDialog({ trigger, kiosk = false }: { trigger: ReactElement
 }
 
 function NewReport({ open, onOpenChange, kiosk = false }: { open: boolean; onOpenChange: (o: boolean) => void; kiosk?: boolean }) {
+  const { todayISO } = useRegional();
   const { data: ws } = useWorkspace();
   const canLogComplaint = isSupervisor(ws?.role) && !ws?.kiosk && !kiosk;
   const staffReady = !ws?.kiosk || ws.demo || !!ws.selectedStaffId;

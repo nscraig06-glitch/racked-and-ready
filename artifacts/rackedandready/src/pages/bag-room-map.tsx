@@ -12,11 +12,12 @@ import { ActionLink, BlockSkeleton, DemoResetButton, Panel, type LinkHandler } f
 import { BagRoomCanvas, SlotLegend, STATE_ICON } from '@/components/bag-room-canvas';
 import { BagRoomEditor } from '@/components/bag-room-editor';
 import { useWorkspace, isSupervisor } from '@/hooks/use-workspace';
-import { POLL_MS, SLOT_META, VERIFY_LABEL, slotState, stamp } from '@/lib/intel';
-import { prettyDate } from '@/lib/ops';
+import { POLL_MS, SLOT_META, VERIFY_LABEL, slotState } from '@/lib/intel';
+import { useRegional } from '@/hooks/use-regional';
 import { cn } from '@/lib/utils';
 
 function SlotDetails({ label, fallback, onClose, onLink, onJump }: { label: string; fallback?: SlotView; onClose: () => void; onLink?: LinkHandler; onJump: (l: string) => void }) {
+  const { prettyDate, fmtTime, stamp } = useRegional();
   const q = useGetBagRoomSlot({ slot: label }, { query: { queryKey: getGetBagRoomSlotQueryKey({ slot: label }), refetchInterval: POLL_MS } });
   const s = q.data ?? fallback;
   const st = slotState(s);
@@ -40,7 +41,7 @@ function SlotDetails({ label, fallback, onClose, onLink, onJump }: { label: stri
             <div><dt className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Assigned slot</dt><dd className="font-mono font-bold">{s.label}</dd></div>
             <div><dt className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Rack</dt><dd className="font-semibold">{s.rackName || 'Not on the map'}</dd></div>
             <div><dt className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Recorded stage</dt><dd className="font-semibold capitalize" data-testid="text-slot-status">{s.status ? s.status.replace(/_/g, ' ') : 'None'}{s.location && ` · ${s.location}`}</dd></div>
-            <div><dt className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Tee time</dt><dd className="font-semibold">{s.teeTime ? `${s.teeTime}${s.date ? ` · ${prettyDate(s.date)}` : ''}` : 'None scheduled'}</dd></div>
+            <div><dt className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Tee time</dt><dd className="font-semibold">{s.teeTime ? `${fmtTime(s.teeTime)}${s.date ? ` · ${prettyDate(s.date)}` : ''}` : 'None scheduled'}</dd></div>
             <div className="col-span-2"><dt className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Physical whereabouts</dt>
               <dd className="font-semibold" data-testid="text-slot-verification">{VERIFY_LABEL[s.verification] ?? s.verification}
                 {s.verifiedLocation && <span className="block text-xs font-normal text-muted-foreground">Last confirmed at {s.verifiedLocation}{s.verifiedAt && `, ${stamp(s.verifiedAt)}`}</span>}
@@ -111,6 +112,7 @@ function PhoneBrowser({ layout, slots, onSelect, selected }: { layout: StorageLa
 }
 
 export function BagRoomMapView({ onLink, embedded, initialSlot }: { onLink?: LinkHandler; embedded?: boolean; initialSlot?: string | null }) {
+  const { stamp } = useRegional();
   const { data: ws } = useWorkspace();
   const sup = isSupervisor(ws?.role) && !embedded;
   const search = useSearch();

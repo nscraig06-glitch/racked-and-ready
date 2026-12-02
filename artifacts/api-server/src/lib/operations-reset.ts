@@ -76,7 +76,7 @@ export function resetOperations(ctx: Context, input: z.infer<typeof V.ResetOpera
       bag.takenHome = false;
       ctx.state.evidence ??= { version: 1, since: at, events: [] };
       ctx.state.evidence.events.push({
-        ...eventBase(ctx, localDate(new Date(at)), at),
+        ...eventBase(ctx, localDate(new Date(at), ctx.state.regional?.timeZone), at),
         kind: "reset", bagId: bag.id, sourceId: uid(), from: priorStatus, to: "racked", slot: bag.slot,
       });
     }

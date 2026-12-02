@@ -5,6 +5,7 @@
  * Racked & Ready bag room operations
  * OpenAPI spec version: 1.0.0
  */
+import type { RegionalSettings } from './regionalSettings';
 
 export interface SettingsInput {
   /** @minLength 1 */
@@ -14,4 +15,5 @@ export interface SettingsInput {
   pinEveryAction?: boolean;
   /** @minLength 6 */
   accessCode?: string;
+  regional?: RegionalSettings;
 }

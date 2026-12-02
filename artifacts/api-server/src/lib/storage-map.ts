@@ -4,6 +4,7 @@ import type { State } from "./operation-types";
 import { assert } from "./operation-store";
 import { isTakenHome } from "./bag-workflow";
 import { localDate } from "./operational-evidence";
+import { clubZone } from "./regional-settings";
 
 export type Layout = z.infer<typeof V.SaveBagRoomDraftBody>["layout"];
 export type Slot = z.infer<typeof V.GetBagRoomSlotResponse>;
@@ -43,7 +44,7 @@ export function mapSlots(state: State, clock = new Date()): Slot[] {
     const physicalTask = tasks.find(t => t.status !== "to_pull");
     const recordedStatus = !bag ? "unassigned" : isTakenHome(bag) ? "taken_home" :
       bag.currentStatus || physicalTask?.status || "unknown";
-    const task = tasks.find(t => t.date >= localDate(clock) && !t.cancelled) || tasks[0];
+    const task = tasks.find(t => t.date >= localDate(clock, clubZone(state)) && !t.cancelled) || tasks[0];
     const history = bag ? evidence.filter(e => e.bagId === bag.id) : [];
     const confirmed = history.filter(e => e.actualSlot && ["status", "location"].includes(e.kind) && e.to === "racked").at(-1);
     const after = confirmed && history.slice(history.indexOf(confirmed) + 1).some(e =>

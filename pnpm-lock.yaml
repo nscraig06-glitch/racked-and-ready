@@ -192,6 +192,9 @@ importers:
       '@workspace/api-zod':
         specifier: workspace:*
         version: link:../../lib/api-zod
+      '@workspace/club-regional':
+        specifier: workspace:*
+        version: link:../../lib/club-regional
       '@workspace/db':
         specifier: workspace:*
         version: link:../../lib/db
@@ -559,6 +562,9 @@ importers:
       '@workspace/api-client-react':
         specifier: workspace:*
         version: link:../../lib/api-client-react
+      '@workspace/club-regional':
+        specifier: workspace:*
+        version: link:../../lib/club-regional
       class-variance-authority:
         specifier: 'catalog:'
         version: 0.7.1
@@ -652,6 +658,8 @@ importers:
       zod:
         specifier: 'catalog:'
         version: 4.6.7
+
+  lib/club-regional: {}
 
   lib/db:
     dependencies:

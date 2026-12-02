@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import type { Context, State, Task } from "./operation-types";
 import { isTakenHome } from "./bag-workflow";
+import { clubZone } from "./regional-settings";
+export { localDate, localMinutes, teeInstant } from "@workspace/club-regional";
+import { localDate } from "@workspace/club-regional";
 
 export type EvidenceEvent = {
   id: string; namespace: string; kind: "status" | "correction" | "location" | "absence" | "import" | "report" | "reset";
@@ -11,36 +14,12 @@ export type EvidenceEvent = {
   overrideReason: string;
 };
 export type Evidence = { version: 1; since: string; events: EvidenceEvent[] };
-export const localDate = (date = new Date()) => new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit",
-}).format(date);
-export function localMinutes(date = new Date()) {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver",
-    hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(date);
-  return Number(parts.find(p => p.type === "hour")!.value) * 60 + Number(parts.find(p => p.type === "minute")!.value);
-}
 export function shiftDate(date: string, days: number) {
   const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
 export const minutesOf = (time: string) => /^\d{2}:\d{2}$/.test(time) ?
   Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) : NaN;
-/** Resolve a Mountain wall-clock tee time to an instant; offsets follow DST, not a fixed -07. */
-export function teeInstant(date: string, time: string) {
-  if (!Number.isFinite(minutesOf(time))) return NaN;
-  const wall = Date.parse(`${date}T${time}:00Z`);
-  if (!Number.isFinite(wall)) return NaN;
-  let instant = wall;
-  for (let i = 0; i < 3; i++) {
-    const offset = new Intl.DateTimeFormat("en-US", { timeZone: "America/Denver",
-      timeZoneName: "longOffset" }).formatToParts(new Date(instant)).find(p => p.type === "timeZoneName")?.value || "";
-    const match = offset.match(/GMT([+-])(\d{2}):(\d{2})/);
-    if (!match) return NaN;
-    const minutes = (Number(match[2]) * 60 + Number(match[3])) * (match[1] === "-" ? -1 : 1);
-    instant = wall - minutes * 60000;
-  }
-  return instant;
-}
 export function eventBase(ctx: Context, date: string, at = new Date().toISOString()): EvidenceEvent {
   return { id: randomUUID(), namespace: ctx.session.namespace, kind: "status", at, date,
     staffId: ctx.session.kiosk ? ctx.session.selectedStaffId : ctx.actor?.id || "",
@@ -80,7 +59,7 @@ export function captureEvidence(ctx: Context, before: State, input: Record<strin
   }
   for (const bag of ctx.state.bags) {
     const old = before.bags.find(b => b.id === bag.id);
-    if (old && isTakenHome(old) !== isTakenHome(bag)) events.push({ ...eventBase(ctx, localDate(new Date(at)), at),
+    if (old && isTakenHome(old) !== isTakenHome(bag)) events.push({ ...eventBase(ctx, localDate(new Date(at), clubZone(ctx.state)), at),
       kind: "absence", bagId: bag.id, sourceId: bag.id, slot: bag.slot, from: old.takenHome ? "taken_home" : "present",
       to: bag.takenHome ? "taken_home" : "checked_in" });
   }

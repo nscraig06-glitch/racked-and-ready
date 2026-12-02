@@ -589,6 +589,72 @@ export interface Staff {
 
 export type WorkspaceColumnMapping = {[key: string]: string};
 
+export type RegionalSettingsDateFormat = typeof RegionalSettingsDateFormat[keyof typeof RegionalSettingsDateFormat];
+
+
+export const RegionalSettingsDateFormat = {
+  'DD/MM/YYYY': 'DD/MM/YYYY',
+  'MM/DD/YYYY': 'MM/DD/YYYY',
+} as const;
+
+export type RegionalSettingsTimeFormat = typeof RegionalSettingsTimeFormat[keyof typeof RegionalSettingsTimeFormat];
+
+
+export const RegionalSettingsTimeFormat = {
+  '12h': '12h',
+  '24h': '24h',
+} as const;
+
+export interface OperatingDay {
+  /**
+     * @minimum 0
+     * @maximum 6
+     */
+  day: number;
+  closed: boolean;
+  /** @pattern ^([01]\d|2[0-3]):[0-5]\d$|^$ */
+  opens: string;
+  /** @pattern ^([01]\d|2[0-3]):[0-5]\d$|^$ */
+  closes: string;
+}
+
+export type RegionalSettingsLanguage = typeof RegionalSettingsLanguage[keyof typeof RegionalSettingsLanguage];
+
+
+export const RegionalSettingsLanguage = {
+  en: 'en',
+} as const;
+
+export interface RegionalSettings {
+  /** @maxLength 300 */
+  address: string;
+  /** @maxLength 100 */
+  city: string;
+  /** @maxLength 100 */
+  provinceState: string;
+  /** @maxLength 100 */
+  country: string;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  timeZone: string;
+  dateFormat: RegionalSettingsDateFormat;
+  timeFormat: RegionalSettingsTimeFormat;
+  /** @pattern ^[A-Z]{3}$ */
+  currency: string;
+  /**
+     * @minItems 7
+     * @maxItems 7
+     */
+  operatingHours: OperatingDay[];
+  /** @maxLength 10 */
+  seasonOpens: string;
+  /** @maxLength 10 */
+  seasonCloses: string;
+  language: RegionalSettingsLanguage;
+}
+
 export interface Workspace {
   clubName: string;
   cleaningStandard: string;
@@ -602,6 +668,7 @@ export interface Workspace {
   pinEveryAction: boolean;
   columnMapping: WorkspaceColumnMapping;
   appearance?: AppearanceInput;
+  regional: RegionalSettings;
 }
 
 export interface WorkspaceInput {
@@ -1034,6 +1101,7 @@ export interface SettingsInput {
   pinEveryAction?: boolean;
   /** @minLength 6 */
   accessCode?: string;
+  regional?: RegionalSettings;
 }
 
 export type SearchLostFoundMembersParams = {

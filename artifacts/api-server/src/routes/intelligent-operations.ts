@@ -7,14 +7,15 @@ import { alertBoard } from "../lib/operational-alerts";
 import { assistantReply, limitAssistant } from "../lib/racked-assistant";
 import { bagRoom, mapSlots, normalizeSlot, validateLayout } from "../lib/storage-map";
 import { demoState } from "../lib/operation-seed";
+import { clubZone, regionalSettings } from "../lib/regional-settings";
 
 const router = Router();
 router.get(["/analytics/summary", "/analytics/series", "/analytics/insights"], endpoint(null, V.GetAnalyticsResponse, (ctx, _input, req) => {
-  supervisor(ctx); return analytics(ctx.state, analyticsFilters(req.query));
+  supervisor(ctx); return analytics(ctx.state, analyticsFilters(req.query, new Date(), clubZone(ctx.state)));
 }));
 router.get("/analytics/export", async (req, res): Promise<void> => {
   const csv = await withContext(req, res, ctx => {
-    supervisor(ctx); return analyticsCsv(V.GetAnalyticsResponse.parse(analytics(ctx.state, analyticsFilters(req.query))));
+    supervisor(ctx); return analyticsCsv(V.GetAnalyticsResponse.parse(analytics(ctx.state, analyticsFilters(req.query, new Date(), clubZone(ctx.state)))), regionalSettings(ctx.state));
   });
   res.type("text/csv").attachment("racked-ready-analytics.csv").send(csv);
 });

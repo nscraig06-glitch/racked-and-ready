@@ -5,6 +5,7 @@ import { actor, admin, assert, checkSecret, hashSecret, log, supervisor, verifyP
 import { now, uid } from "../lib/operation-seed";
 import type { Context, Staff } from "../lib/operation-types";
 import type { z } from "zod";
+import { validateRegional } from "../lib/regional-settings";
 
 const router = Router();
 export function saveAppearance(ctx: Context, input: z.infer<typeof V.SaveAppearanceBody>) {
@@ -116,13 +117,18 @@ router.post("/shift", endpoint(V.ManageShiftBody, V.ManageShiftResponse, (ctx, i
   }
   return workspace(ctx);
 }));
-router.post("/settings", endpoint(V.SaveSettingsBody, V.SaveSettingsResponse, (ctx, input) => {
+export function saveSettings(ctx: Context, input: z.infer<typeof V.SaveSettingsBody>) {
   admin(ctx);
+  // Validate the whole regional replacement before touching any existing settings.
+  const regional = input.regional === undefined ? undefined : validateRegional(input.regional);
   if (input.clubName !== undefined) ctx.state.clubName = input.clubName.trim();
   if (input.cleaningStandard !== undefined) ctx.state.cleaningStandard = input.cleaningStandard.trim();
   if (input.pinEveryAction !== undefined) ctx.state.pinEveryAction = input.pinEveryAction;
   if (input.accessCode) ctx.state.accessHash = hashSecret(input.accessCode);
-  log(ctx, "Club settings updated", "Cleaning standards and workspace preferences saved");
+  if (regional) ctx.state.regional = regional;
+  log(ctx, "Club settings updated", regional ? `Location and regional preferences saved · ${regional.timeZone}` :
+    "Cleaning standards and workspace preferences saved");
   return success("Club settings saved.");
-}));
+}
+router.post("/settings", endpoint(V.SaveSettingsBody, V.SaveSettingsResponse, saveSettings));
 export default router;

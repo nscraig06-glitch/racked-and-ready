@@ -3,7 +3,8 @@ import { ChevronLeft, ChevronRight, AlertTriangle, RotateCw, CalendarDays } from
 import type { BagStatus } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { STATUS_META, prettyDate, shiftDate, todayISO, errMsg } from '@/lib/ops';
+import { STATUS_META, shiftDate, errMsg } from '@/lib/ops';
+import { useRegional } from '@/hooks/use-regional';
 
 export function LogoMark({ className }: { className?: string }) {
   return (
@@ -63,6 +64,7 @@ export function StatusPill({ status, className }: { status: BagStatus; className
 }
 
 export function DateNav({ date, onChange }: { date: string; onChange: (d: string) => void }) {
+  const { prettyDate, todayISO } = useRegional();
   const isToday = date === todayISO();
   return (
     <div className="flex items-center gap-1 rounded-2xl border bg-card p-1">

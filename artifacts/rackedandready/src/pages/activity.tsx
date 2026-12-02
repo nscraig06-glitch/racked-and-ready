@@ -6,11 +6,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { STATUS_META } from '@/lib/ops';
 import { DateNav, EmptyState, ErrorPanel, ListSkeleton, PageHeader, StatusPill } from '@/components/kit';
 import { useDateParam } from '@/pages/pull-list';
+import { useRegional } from '@/hooks/use-regional';
 
 const ALL = '__all';
 const DEVICE = { kiosk: Tablet, phone: Smartphone, desktop: Monitor } as Record<string, typeof Tablet>;
 
 export default function ActivityPage() {
+  const { instantTime } = useRegional();
   const [date, setDate] = useDateParam();
   const act = useGetActivity({ date }, { query: { queryKey: getGetActivityQueryKey({ date }), refetchInterval: 10000 } });
   const [q, setQ] = useState('');
@@ -55,7 +57,7 @@ export default function ActivityPage() {
             const D = DEVICE[a.device] ?? Monitor;
             return (
               <li key={a.id} className="flex items-start gap-4 border-b p-4 last:border-0" data-testid={`row-activity-${a.id}`}>
-                <div className="w-16 shrink-0 font-mono text-sm font-bold text-muted-foreground">{new Date(a.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</div>
+                <div className="w-16 shrink-0 font-mono text-sm font-bold text-muted-foreground">{instantTime(a.createdAt)}</div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold">{a.user || 'System'}</span>

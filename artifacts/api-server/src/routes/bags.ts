@@ -3,7 +3,9 @@ import * as V from "@workspace/api-zod";
 import { endpoint, success } from "./operation-helpers";
 import { actor, assert, log, readAccess, redactMemberNumbers, supervisor, verifyPin } from "../lib/operation-store";
 import type { z } from "zod";
-import { now, today, uid } from "../lib/operation-seed";
+import { now, uid } from "../lib/operation-seed";
+import { localDate } from "@workspace/club-regional";
+import { clubZone } from "../lib/regional-settings";
 import { parseTime, taskForBag, validDate } from "../lib/tee-import";
 import type { Context, Report } from "../lib/operation-types";
 import { currentBag, isTakenHome, previousUnfinishedTask, previousUnfinishedTasks, recentChange, stagingLocations } from "../lib/bag-workflow";
@@ -16,8 +18,7 @@ export function makeReport(ctx: Context, input: {
   assert(bag, "Bag not found.", 404);
   const status = input.type === "cleaning" ? "cleaned" : "racked";
   const last = ctx.state.activity.filter(e => e.bagId === bag.id && e.status === status &&
-    new Intl.DateTimeFormat("en-CA", { timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit" })
-      .format(new Date(e.createdAt)) <= input.date).at(-1);
+    localDate(new Date(e.createdAt), clubZone(ctx.state)) <= input.date).at(-1);
   return {
     id: uid(), type: input.type, bagId: bag.id, name: bag.name, slot: bag.slot,
     foundSlot: input.foundSlot?.trim().toUpperCase() ?? "", date: validDate(input.date),
@@ -26,7 +27,7 @@ export function makeReport(ctx: Context, input: {
   };
 }
 export function boardFor(ctx: Context, query: unknown) {
-  const { date = today() } = V.GetBoardQueryParams.parse(query);
+  const { date = localDate(new Date(), clubZone(ctx.state)) } = V.GetBoardQueryParams.parse(query);
   validDate(date);
   readAccess(ctx);
   const tasks = ctx.state.tasks.filter(t => {
@@ -39,7 +40,7 @@ export function boardFor(ctx: Context, query: unknown) {
     const bag = ctx.state.bags.find(b => b.id === task.bagId);
     const previous = previousUnfinishedTask(ctx.state, task);
     return bag ? { ...task, name: bag.name, slot: bag.slot, description: bag.description,
-      stagingPreference: bag.stagingPreference || "On Rack", recentChange: recentChange(task),
+      stagingPreference: bag.stagingPreference || "On Rack", recentChange: recentChange(task, new Date(), clubZone(ctx.state)),
       ...(previous ? { previousStatus: previous.status, previousDate: previous.date } : {}) } : task;
   }).sort((a, b) => {
     const aRequest = a.source === "request" && a.status === "to_pull";
@@ -72,7 +73,7 @@ router.post("/bags/check-in", endpoint(V.CheckInBagBody, V.CheckInBagResponse, (
   bag.takenHome = false;
   bag.currentStatus = "returned";
   bag.currentLocation = "Return area";
-  const task = taskForBag(ctx, bag.id, today(), "", "request");
+  const task = taskForBag(ctx, bag.id, localDate(new Date(), clubZone(ctx.state)), "", "request");
   task.status = "returned"; task.location = "Return area"; task.updatedBy = staff.name;
   ctx.state.tasks.push(task);
   log(ctx, "Bag checked in", `${bag.name} · awaiting cleaning`, bag.id, "returned");
@@ -291,8 +292,6 @@ router.get("/activity", endpoint(null, V.GetActivityResponse, (ctx, _input, req)
   supervisor(ctx);
   const { date } = V.GetActivityQueryParams.parse(req.query);
   if (date) validDate(date);
-  return ctx.state.activity.filter(e => !date || new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Denver", year: "numeric", month: "2-digit", day: "2-digit",
-  }).format(new Date(e.createdAt)) === date).slice().reverse();
+  return ctx.state.activity.filter(e => !date || localDate(new Date(e.createdAt), clubZone(ctx.state)) === date).slice().reverse();
 }));
 export default router;

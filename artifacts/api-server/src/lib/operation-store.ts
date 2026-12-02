@@ -7,6 +7,7 @@ import type { Context, Session, Staff, State } from "./operation-types";
 import { demoState, emptyState, now, uid } from "./operation-seed";
 import { captureEvidence } from "./operational-evidence";
 import { reconcileAlerts } from "./operational-alerts";
+import { regionalSettings } from "./regional-settings";
 
 export class OperationError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -88,6 +89,7 @@ export function workspace(ctx: Context) {
   const s = ctx.state;
   return {
     clubName: s.clubName || "Your golf club", cleaningStandard: s.cleaningStandard,
+    regional: regionalSettings(s),
     demo: ctx.demo, authenticated: !ctx.demo && !!ctx.actor, needsSetup: !ctx.demo && s.staff.length === 0,
     role: ctx.session.kiosk || !ctx.demo && !ctx.clerkId ? "staff" : ctx.actor?.role ?? (ctx.demo ? "supervisor" : "staff"),
     staff: s.staff.filter(x => x.active || ctx.actor?.role === "admin" && !ctx.session.kiosk)
@@ -164,7 +166,9 @@ export async function withContext<T>(req: Request, res: Response,
     let result: T;
     try {
       result = await run(ctx);
-      if (before && req.path !== "/demo/reset") {
+      // Preference changes must not manufacture operational history or resolve
+      // alerts merely because "today" moved to another time zone.
+      if (before && req.path !== "/demo/reset" && req.path !== "/settings") {
         // Only the validated status route may supply transition/override metadata.
         // Extra fields on imports, requests or AI calls must never reclassify history.
         const statusInput = req.path === "/tasks/status" ? ChangeTaskStatusBody.parse(req.body) : undefined;

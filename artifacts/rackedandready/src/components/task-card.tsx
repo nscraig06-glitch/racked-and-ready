@@ -3,7 +3,8 @@ import { MoreHorizontal, Undo2, Clock, MapPin, BellRing, Check, Ban, Home, Targe
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
-import { STATUS_META, BACK_ORDER, fmtTime, fmtStamp } from '@/lib/ops';
+import { STATUS_META, BACK_ORDER } from '@/lib/ops';
+import { useRegional } from '@/hooks/use-regional';
 import { SlotTag, StatusPill } from '@/components/kit';
 import { useTaskOps } from '@/components/task-ops';
 
@@ -34,6 +35,7 @@ export function TaskCard({
   index?: number;
 }) {
   const ops = useTaskOps();
+  const { fmtTime, fmtStamp, prettyDate } = useRegional();
   const cancelled = !!task.cancelled;
   const cancelledPulled = cancelled && ['pulled', 'staged', 'on_course'].includes(task.status);
   const next = cancelled
@@ -135,8 +137,8 @@ export function TaskCard({
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>
               {task.previousStatus === 'taken_home'
-                ? `Taken home on ${task.previousDate}. Check it's back before pulling`
-                : `Still marked ${STATUS_META[task.previousStatus].label} from ${task.previousDate}`}
+                ? `Taken home on ${prettyDate(task.previousDate)}. Check it's back before pulling`
+                : `Still marked ${STATUS_META[task.previousStatus].label} from ${prettyDate(task.previousDate)}`}
             </span>
             {task.previousStatus !== 'taken_home' && task.status === 'to_pull' && !cancelled && (
               <Button

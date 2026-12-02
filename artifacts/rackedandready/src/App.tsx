@@ -28,6 +28,7 @@ import { ErrorPanel, LogoMark } from '@/components/kit';
 import { useWorkspace } from '@/hooks/use-workspace';
 import { applyTheme } from '@/lib/theme';
 import { useClubTheme } from '@/hooks/use-club-theme';
+import { RegionalProvider } from '@/hooks/use-regional';
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
 
@@ -157,7 +158,7 @@ function WorkspaceGate({ children }: { children: ReactNode }) {
         <ErrorPanel title="Could not reach the bag room" error={ws.error} onRetry={() => ws.refetch()} />
       </div>
     );
-  return <>{children}</>;
+  return <RegionalProvider regional={ws.data.regional}>{children}</RegionalProvider>;
 }
 
 function Ops({ page: Page, kiosk }: { page: ComponentType; kiosk?: boolean }) {

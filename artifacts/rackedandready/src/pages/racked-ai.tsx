@@ -12,7 +12,8 @@ import { ActionLink, BlockSkeleton, DemoResetButton, Panel, SectionTitle, type L
 import { useWorkspace, isSupervisor } from '@/hooks/use-workspace';
 import { useToast } from '@/hooks/use-toast';
 import { invalidateAll } from '@/lib/ops';
-import { POLL_MS, PRIORITY_META, stamp } from '@/lib/intel';
+import { POLL_MS, PRIORITY_META } from '@/lib/intel';
+import { useRegional } from '@/hooks/use-regional';
 import { cn } from '@/lib/utils';
 
 const SUGGESTED = [
@@ -31,6 +32,7 @@ const SUGGESTED = [
 const TEE_RISK = new Set(['tee_risk', 'new_booking', 'time_change', 'cancellation']);
 
 function ModeBadge({ reply }: { reply: AssistantReply }) {
+  const { stamp } = useRegional();
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground" data-testid="text-reply-mode">
       <span className="rounded-full border px-2 py-0.5 font-bold uppercase tracking-wider">{reply.mode === 'rules' ? 'Rules-based' : reply.mode}</span>
@@ -60,6 +62,7 @@ function Reply({ reply, onLink, testId }: { reply: AssistantReply; onLink?: Link
 }
 
 function AlertCard({ a, onLink, i }: { a: OperationalAlert; onLink?: LinkHandler; i: number }) {
+  const { stamp } = useRegional();
   const ack = useAcknowledgeAlert();
   const qc = useQueryClient();
   const p = PRIORITY_META[a.priority];
@@ -137,6 +140,7 @@ function Preferences({ current }: { current: number }) {
 }
 
 export function RackedAiView({ onLink, embedded }: { onLink?: LinkHandler; embedded?: boolean }) {
+  const { stamp } = useRegional();
   const { data: ws } = useWorkspace();
   const sup = isSupervisor(ws?.role);
   const board = useGetOperationalAlerts({ query: { queryKey: getGetOperationalAlertsQueryKey(), refetchInterval: POLL_MS } });

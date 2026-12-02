@@ -4,3 +4,4 @@
 - [Operational evidence and AI privacy](operational-evidence-and-ai-privacy.md) — Report only supported history; assigned slots are not physical proof; external AI receives no member records.
 - [Lost item policy](lost-item-policy.md) — Ownership suggestions need human review; aging never authorizes automatic disposal; return history is retained.
 - [App Storage compatibility](app-storage-compatibility.md) — Signed PUT creation can pass while newer GCS transports fail; verify actual finalization and reads.
+- [Regional clock and history policy](regional-clock-policy.md) — Zone changes preserve local tee schedules and UTC history; operating hours and seasons do not block existing operations.

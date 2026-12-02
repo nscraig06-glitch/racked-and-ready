@@ -1099,7 +1099,7 @@ components:
         email: { type: string }
     Workspace:
       type: object
-      required: [clubName, cleaningStandard, demo, authenticated, needsSetup, role, staff, selectedStaffId, kiosk, pinEveryAction, columnMapping]
+      required: [clubName, cleaningStandard, demo, authenticated, needsSetup, role, staff, selectedStaffId, kiosk, pinEveryAction, columnMapping, regional]
       properties:
         clubName: { type: string }
         cleaningStandard: { type: string }
@@ -1113,6 +1113,7 @@ components:
         pinEveryAction: { type: boolean }
         columnMapping: { type: object, additionalProperties: { type: string } }
         appearance: { $ref: "#/components/schemas/AppearanceInput" }
+        regional: { $ref: "#/components/schemas/RegionalSettings" }
     WorkspaceInput:
       type: object
       required: [clubName, name, accessCode, pin]
@@ -1436,3 +1437,32 @@ components:
         cleaningStandard: { type: string, minLength: 1 }
         pinEveryAction: { type: boolean }
         accessCode: { type: string, minLength: 6 }
+        regional: { $ref: "#/components/schemas/RegionalSettings" }
+    RegionalSettings:
+      type: object
+      required: [address, city, provinceState, country, timeZone, dateFormat, timeFormat, currency, operatingHours, seasonOpens, seasonCloses, language]
+      properties:
+        address: { type: string, maxLength: 300 }
+        city: { type: string, maxLength: 100 }
+        provinceState: { type: string, maxLength: 100 }
+        country: { type: string, maxLength: 100 }
+        timeZone: { type: string, minLength: 1, maxLength: 100 }
+        dateFormat: { type: string, enum: [DD/MM/YYYY, MM/DD/YYYY] }
+        timeFormat: { type: string, enum: ["12h", "24h"] }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        operatingHours:
+          type: array
+          minItems: 7
+          maxItems: 7
+          items: { $ref: "#/components/schemas/OperatingDay" }
+        seasonOpens: { type: string, maxLength: 10 }
+        seasonCloses: { type: string, maxLength: 10 }
+        language: { type: string, enum: [en] }
+    OperatingDay:
+      type: object
+      required: [day, closed, opens, closes]
+      properties:
+        day: { type: integer, minimum: 0, maximum: 6 }
+        closed: { type: boolean }
+        opens: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$|^$' }
+        closes: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$|^$' }

@@ -8,8 +8,9 @@ import { EmptyState, ErrorPanel, PageHeader } from '@/components/kit';
 import { BlockSkeleton, DemoResetButton, Panel, SectionTitle } from '@/components/intel-kit';
 import { useWorkspace, isSupervisor } from '@/hooks/use-workspace';
 import { LostFoundAnalytics } from '@/components/lost-found-kit';
-import { shiftDate, todayISO, prettyDate } from '@/lib/ops';
-import { POLL_MS, stamp } from '@/lib/intel';
+import { shiftDate } from '@/lib/ops';
+import { POLL_MS } from '@/lib/intel';
+import { useRegional } from '@/hooks/use-regional';
 import { cn } from '@/lib/utils';
 
 type Preset = 'today' | '7d' | '30d' | 'custom';
@@ -61,6 +62,11 @@ function MetricCard({ m, i }: { m: AnalyticsMetric; i: number }) {
 }
 
 function ChartCard({ title, kicker, data, series, stacked, empty, testId, xKey = 'label', footer, percentage }: { percentage?: boolean; footer?: ReactNode; title: string; kicker: string; data: AnalyticsPoint[]; series: Series[]; stacked?: boolean; empty: string; testId: string; xKey?: string }) {
+  const { prettyDate, fmtTime } = useRegional();
+  const label = (value: unknown) => {
+    const text = String(value);
+    return /^\d{4}-\d{2}-\d{2}$/.test(text) ? prettyDate(text) : /^\d{2}:\d{2}$/.test(text) ? fmtTime(text) : text;
+  };
   const known = (v: unknown): v is number => typeof v === 'number';
   const total = data.reduce((s, p) => s + series.reduce((a, se) => a + (known(p[se.key]) ? (p[se.key] as number) : 0), 0), 0);
   const missing = data.filter((p) => series.every((se) => !known(p[se.key]))).map((p) => p.label);
@@ -70,7 +76,7 @@ function ChartCard({ title, kicker, data, series, stacked, empty, testId, xKey =
       <SectionTitle kicker={kicker} title={title} right={<span className="font-mono text-xs font-bold text-muted-foreground">{anyKnown ? percentage ? '% of recorded racks' : `${total.toLocaleString()} recorded` : 'Not recorded'}</span>} />
       {missing.length > 0 && anyKnown && (
         <p className="mb-2 rounded-xl border border-dashed border-[hsl(46_80%_45%)] bg-[hsl(46_95%_58%/0.15)] px-3 py-1.5 text-xs font-semibold" data-testid={`text-gaps-${testId}`}>
-          No recorded evidence for {missing.length} of {data.length} periods ({missing.slice(0, 4).join(', ')}{missing.length > 4 ? '...' : ''}). Gaps are left blank, not drawn as zero.
+          No recorded evidence for {missing.length} of {data.length} periods ({missing.slice(0, 4).map(label).join(', ')}{missing.length > 4 ? '...' : ''}). Gaps are left blank, not drawn as zero.
         </p>
       )}
       {data.length === 0 || !anyKnown ? (
@@ -82,9 +88,10 @@ function ChartCard({ title, kicker, data, series, stacked, empty, testId, xKey =
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
               <CartesianGrid vertical={false} stroke="hsl(var(--border))" />
-              <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
+              <XAxis dataKey={xKey} tickFormatter={label} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
               <YAxis allowDecimals={false} domain={percentage ? [0, 100] : undefined} unit={percentage ? '%' : undefined} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} tickLine={false} axisLine={false} />
               <Tooltip
+                labelFormatter={label}
                 cursor={{ fill: 'hsl(var(--muted))' }}
                 contentStyle={{ borderRadius: 12, border: '1px solid hsl(var(--border))', background: 'hsl(var(--card))', fontFamily: 'var(--app-font-sans)' }}
                 formatter={function (v: unknown, n: string) { return [typeof v === 'number' ? `${v.toLocaleString(undefined, { maximumFractionDigits: 1 })}${percentage ? '%' : ''}` : 'Not recorded', n]; }}
@@ -109,6 +116,7 @@ function complianceRate(p: AnalyticsPoint): number | null {
 }
 
 function ComplianceStrip({ data }: { data: AnalyticsPoint[] }) {
+  const { prettyDate } = useRegional();
   if (data.length === 0) return null;
   return (
     <div className="mt-3 flex gap-1 overflow-x-auto pb-1" data-testid="strip-compliance">
@@ -116,7 +124,7 @@ function ComplianceStrip({ data }: { data: AnalyticsPoint[] }) {
         const r = complianceRate(p);
         return (
           <div key={p.label} className={cn('min-w-14 rounded-lg border px-1.5 py-1 text-center', r === null && 'border-dashed bg-muted/40')} title={r === null ? 'Not recorded or no racking' : undefined}>
-            <div className="truncate text-[10px] font-semibold text-muted-foreground">{p.label}</div>
+            <div className="truncate text-[10px] font-semibold text-muted-foreground">{prettyDate(p.label)}</div>
             <div className="font-mono text-xs font-bold">{r === null ? 'n/a' : `${r.toFixed(0)}%`}</div>
             <div className="text-[10px] text-muted-foreground">{p.compliant ?? '—'} cleaned · {p.overrides ?? '—'} overrides · {p.unverified ?? '—'} unverified</div>
           </div>
@@ -133,6 +141,7 @@ function Seg({ active, onClick, children, testId }: { active: boolean; onClick: 
 }
 
 export default function AnalyticsPage() {
+  const { todayISO, prettyDate, stamp, instantDate } = useRegional();
   const { data: ws } = useWorkspace();
   const allowed = isSupervisor(ws?.role);
   const today = todayISO();
@@ -213,7 +222,7 @@ export default function AnalyticsPage() {
             <span className="font-semibold text-foreground">{prettyDate(r.from)}{r.from !== r.to && ` to ${prettyDate(r.to)}`}</span>
             <span>Generated {stamp(r.generatedAt)}</span>
             <span>{CATEGORIES.find(c => c.v === category)?.l || 'All operations'} · {r.staff.find(s => s.id === staffId)?.name || 'All staff'}</span>
-            <span>{r.collectionSince ? `Collecting since ${prettyDate(r.collectionSince.slice(0, 10))}` : 'Evidence collection: Not started'}</span>
+            <span>{r.collectionSince ? `Collecting since ${prettyDate(instantDate(r.collectionSince))}` : 'Evidence collection: Not started'}</span>
             {!r.complete && <span className="rounded-full border border-[hsl(46_80%_45%)] bg-[hsl(46_95%_58%/0.3)] px-2.5 py-0.5 text-xs font-bold text-primary" data-testid="badge-partial">Partial history</span>}
           </div>
 

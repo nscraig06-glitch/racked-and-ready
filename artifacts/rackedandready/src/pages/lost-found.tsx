@@ -18,11 +18,11 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 import { EmptyState, ErrorPanel, InlineError, PageHeader, Stat } from '@/components/kit';
 import { BlockSkeleton } from '@/components/intel-kit';
 import {
-  CATEGORIES, STATUSES, CLOSED, STATUS_META, StatusBadge, CategoryIcon, IntakeForm, photoSrc, fmtDay, fmtWhen, invalidateLost,
+  CATEGORIES, STATUSES, CLOSED, STATUS_META, StatusBadge, CategoryIcon, IntakeForm, photoSrc, invalidateLost,
 } from '@/components/lost-found-kit';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
-import { todayISO } from '@/lib/ops';
+import { useRegional } from '@/hooks/use-regional';
 
 type View = 'grid' | 'list';
 type StatusFilter = 'active' | 'all' | LostStatus;
@@ -55,6 +55,7 @@ function Thumb({ item, className }: { item: LostItem; className?: string }) {
 }
 
 function ItemCard({ item, onOpen, i }: { item: LostItem; onOpen: () => void; i: number }) {
+  const { fmtDay } = useRegional();
   return (
     <button type="button" onClick={onOpen} className="rise group flex flex-col overflow-hidden rounded-2xl border bg-card text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-ring" style={{ animationDelay: `${Math.min(i, 12) * 25}ms` }} data-testid={`card-lost-${item.id}`}>
       <div className="relative">
@@ -78,6 +79,7 @@ function ItemCard({ item, onOpen, i }: { item: LostItem; onOpen: () => void; i: 
 }
 
 function ItemRow({ item, onOpen }: { item: LostItem; onOpen: () => void }) {
+  const { fmtDay } = useRegional();
   return (
     <tr className="cursor-pointer border-t hover:bg-muted/40" onClick={onOpen} data-testid={`row-lost-${item.id}`}>
       <td className="py-2 pl-3 pr-2"><Thumb item={item} className="h-11 w-11 rounded-lg" /></td>
@@ -233,6 +235,7 @@ function Fact({ label, value, mono }: { label: string; value?: string | null; mo
 }
 
 function ItemDetail({ id, config, onEdit, onClose }: { id: string; config?: LostFoundConfig; onEdit: (item: LostItem) => void; onClose: () => void }) {
+  const { fmtDay, fmtWhen } = useRegional();
   const q = useGetLostItem(id, { query: { queryKey: getGetLostItemQueryKey(id), refetchInterval: 5000 } });
   const [action, setAction] = useState<LostStatusInputAction | null>(null);
   const [viewer, setViewer] = useState<number | null>(null);
@@ -384,6 +387,7 @@ function RetentionControl({ days }: { days: number }) {
 /* ---------- page ---------- */
 
 export default function LostFoundPage() {
+  const { todayISO } = useRegional();
   const qc = useQueryClient();
   const { toast } = useToast();
   const config = useGetLostFoundConfig({ query: { queryKey: getGetLostFoundConfigQueryKey() } });
