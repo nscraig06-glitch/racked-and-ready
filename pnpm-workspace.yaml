@@ -67,9 +67,13 @@ overrides:
   brace-expansion@^5: ^5.0.12
   esbuild: 0.28.2
   body-parser@^2: ^2.4.0
+  cross-spawn@^7: ^7.1.0
   postcss-selector-parser@^6: ^6.1.5
   qs@^6: ^6.17.1
   undici@^7: ^7.30.1
+  # Current GCS v7 parents require UUID v4 through CommonJS. v11 is patched
+  # and retains that interface; newer ESM-only majors would break those parents.
+  uuid@^9: ^11.1.1
   zod@^4: ^4.6.7
   esbuild>@esbuild/aix-ppc64: '-'
   esbuild>@esbuild/android-arm: '-'
